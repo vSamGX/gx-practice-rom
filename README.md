@@ -2,7 +2,7 @@
 
 Save states and practice settings for F-Zero GX: press one button in a race to pause, save or load with the D-pad, and drive on.
 
-This is an early version (v0.1.6). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
+This is an early version (v0.1.7). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
 
 ## What it does
 
@@ -14,6 +14,7 @@ Press the button you chose for the **spin attack** in the game's settings. The r
 | D-pad right | Load 1 |
 | L | Save 2 |
 | R | Load 2 |
+| C-stick left | Rewind (Practice mode) |
 | D-pad up, down | Game speed, 5 % faster or slower (Practice mode) |
 | Start | Practice Settings (Practice mode) |
 
@@ -30,7 +31,13 @@ A countdown of one second runs before the race goes on, after a load and after c
 - Boost from lap 1, and infinite boost (boosting uses no energy)
 - Boost trainer: a meter, a color flash on the speedometer, or both, and how much of the boost the meter shows before its end
 - Screen display: show, hide, move (with the C-stick or the D-pad) and resize every part, or go back to the original game's look
+- Favorite saves: keep up to 12 save states in a list, for any track. Loading one takes you to its track, machine and rivals first
+- Auto rewind: on by default, see below
+- Show solid objects: red lines on everything off the road that you can really hit
+- Show machine hitbox: the exact shapes the game tests: a yellow sphere for solid objects, a blue one for rivals, a green frame for the rails
 - Unlock everything: on by default. Your save file is not changed by it
+
+**Rewind**: in Practice mode a state is saved by itself every 5 seconds. Open the menu and push the C-stick left to go back to it, once more during the countdown to go back further.
 
 **On-screen data**, each part on its own: triggers, control stick, buttons, grip and air state, boost info, speed 224, exact energy, checkpoints, yaw, exact speeds and coordinates. It keeps its shape on a 16:9 screen when the game is set to widescreen.
 
@@ -45,7 +52,7 @@ A countdown of one second runs before the race goes on, after a load and after c
 
 - Because the spin attack button opens the menu, it does not spin while you drive.
 - Tested in Dolphin only. It is made to fit a real console's memory, but nobody has confirmed it on a GameCube, a Wii or Nintendont yet.
-- States cannot be loaded after the goal, on another course, or after leaving the race. They are not kept when you turn the game off.
+- Save 1 and 2 cannot be loaded after the goal, on another course, or after leaving the race. Favorites can be loaded from any track in Practice mode. No state is kept when you turn the game off.
 - The music does not go back when you load, and slow motion does not slow the sound.
 - The practice settings go back to normal when you turn the game off.
 - Ghosts, and Grand Prix and Story progress, are not blocked or marked after a load.

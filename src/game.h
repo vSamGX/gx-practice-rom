@@ -53,3 +53,10 @@ void fn_1_4966C(f32, f32);
 void fn_80072864(s32), fn_80072AB0(s32, s32, s32), fn_80072B28(u8); /* cull mode, swap mode, color update */
 /* the pads after the clamping: main stick to 72, C stick to 59, 0 in the middle; is the screen wide (1, 2) */
 typedef struct { s8 x, y, cx, cy; u8 left, right, a, b; } PadAxes; extern struct { PadAxes held, prev; } lbl_1_bss_A48[4]; u32 fn_1_A6F1C(void);
+/* the sound memory: moving things there and back; the end of the store of files in it, the queue of files being loaded; brightness back to normal */
+typedef struct { u32 a[8]; } ARQRequest; void ARQPostRequest(ARQRequest *, u32 owner, u32 type, u32 priority, u32 from, u32 to, u32 size, void (*done)(u32)), DCInvalidateRange(void *, u32), fn_1_4CD8(void); extern u32 lbl_1_bss_3DFF4; extern s32 lbl_1_bss_384C4;
+extern volatile u8 lbl_801A6CB4; /* 1: the chip has drawn the picture given to it last */
+/* lines in the world: the picture's queue, the view (matrix A for turning, 48 bytes on the camera's), depth */
+#define FIFO (*(volatile union { f32 f; u32 w; } *)0xCC008000)
+extern u8 *lbl_801A6D00; void GXBegin(s32 kind, s32 format, u16 points), GXSetLineWidth(u8 width, s32 offsets), GXLoadPosMtxImm(const f32 *, u32), fn_80074918(s32 on, s32 test, s32 write);
+void get_perspective(f32 *, f32 *, f32 *, f32 *), set_perspective(f32, f32, f32, f32), lbl_8006DAEC(void), lbl_8006DB30(void), lbl_8006DBAC(const f32 *), lbl_8006D7DC(const f32 *), lbl_8006E13C(const f32 *), mathutil_mtxA_rotate_x(s16), mathutil_mtxA_rotate_y(s16), mathutil_mtxA_rotate_z(s16); u32 fn_1_9D260(void);
