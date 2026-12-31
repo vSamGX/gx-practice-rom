@@ -51,3 +51,5 @@ extern struct { const char *name; u32 rest[44]; } lbl_1_data_28060[41]; extern c
 typedef struct { u16 button; s8 x, y, cx, cy; u8 left, right, a, b; s8 err; } PadRaw; extern PadRaw lbl_1_bss_9C8[4]; f32 fn_1_4B068(const char *); void fn_1_CA2A4(s32);
 void fn_1_4966C(f32, f32);
 void fn_80072864(s32), fn_80072AB0(s32, s32, s32), fn_80072B28(u8); /* cull mode, swap mode, color update */
+/* the pads after the clamping: main stick to 72, C stick to 59, 0 in the middle; is the screen wide (1, 2) */
+typedef struct { s8 x, y, cx, cy; u8 left, right, a, b; } PadAxes; extern struct { PadAxes held, prev; } lbl_1_bss_A48[4]; u32 fn_1_A6F1C(void);

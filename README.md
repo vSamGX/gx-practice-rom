@@ -2,34 +2,37 @@
 
 Save states and practice settings for F-Zero GX: press one button in a race to pause, save or load with the D-pad, and drive on.
 
-This is an early version (v0.1.5). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
+This is an early version (v0.1.6). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
 
 ## What it does
 
 Press the button you chose for the **spin attack** in the game's settings. The race stands still until you press it again or load a state, and a small menu shows:
 
-| D-pad | |
+| Button | |
 |---|---|
-| Left | Save 1 |
-| Right | Load 1 |
-| Up | Save 2 |
-| Down | Load 2 |
+| D-pad left | Save 1 |
+| D-pad right | Load 1 |
+| L | Save 2 |
+| R | Load 2 |
+| D-pad up, down | Game speed, 5 % faster or slower (Practice mode) |
+| Start | Practice Settings (Practice mode) |
 
-After a load, a countdown of one second runs before the race goes on.
+A countdown of one second runs before the race goes on, after a load and after closing the menu.
 
 **Practice Settings** is a new line in the pause menu of Practice mode:
 
 - Track and machine: choose, then A starts a new race with them
 - Energy: what you have now, and what you have after a load
 - Open this menu first when you pause
-- Countdown after a load: off to 10 seconds
+- Countdown before the race goes on: off to 10 seconds
 - Speed after a load: as saved, or a speed you choose
 - Game speed: 5 to 100 %, in steps of 5
-- Boost trainer: a meter, a color flash on the speedometer, or both
-- Screen display: show, hide, move and resize every part, or go back to the original game's look
+- Boost from lap 1, and infinite boost (boosting uses no energy)
+- Boost trainer: a meter, a color flash on the speedometer, or both, and how much of the boost the meter shows before its end
+- Screen display: show, hide, move (with the C-stick or the D-pad) and resize every part, or go back to the original game's look
 - Unlock everything: on by default. Your save file is not changed by it
 
-**On-screen data**, each part on its own: triggers, control stick, buttons, grip and air state, boost info, speed 224, exact energy, checkpoints, yaw, exact speeds and coordinates.
+**On-screen data**, each part on its own: triggers, control stick, buttons, grip and air state, boost info, speed 224, exact energy, checkpoints, yaw, exact speeds and coordinates. It keeps its shape on a 16:9 screen when the game is set to widescreen.
 
 **The boost trainer** helps with chaining boosts. The best timing is to hold the accelerator to the last frame of a boost, let go for exactly the wait that follows (0 to 10 frames, longer at higher speed), then press the accelerator and boost together. The meter counts down to that moment and shows how many frames early or late each of the three inputs was: green is perfect, yellow is 1 or 2 frames off, red is more.
 
