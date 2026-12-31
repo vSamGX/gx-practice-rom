@@ -1,0 +1,22 @@
+# game data and things made while building never belong here
+game/
+reference/
+build/
+out/
+notes/
+__pycache__/
+*.zip
+*.iso
+*.gcm
+*.ciso
+*.gcz
+*.rvz
+*.rel
+*.lz
+*.bin
+*.dat
+*.gma
+*.tpl
+*.dol
+*.gci
+*.raw

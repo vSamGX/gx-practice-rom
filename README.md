@@ -1,0 +1,52 @@
+# GX Practice ROM
+
+Save states for practising F-Zero GX: hold one button in a race, save or load with the D-pad, let go and drive on.
+
+This is an early version (v0.1.2). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the Japanese F-Zero GX (GFZJ01).
+
+## What it does
+
+Hold the button you chose for the **spin attack** in the game's settings. The race stands still and a small menu shows:
+
+| D-pad | |
+|---|---|
+| Left | Save 1 |
+| Right | Load 1 |
+| Up | Save 2 |
+| Down | Load 2 |
+
+Let go of the button and the race goes on.
+
+- Works in Grand Prix, Time Attack, Practice, VS and Story Mode.
+- A state holds the whole race: your machine, the other racers, the clock and the track's moving parts.
+- **Time Attack records are safe.** After you load a state, that run cannot change the ranking, best lap or top speed. Retry, and runs count again.
+- **Replays can still be saved.** If a state was loaded in the run, this ISO shows a small SAVE STATES USED while the replay plays. The original game plays the same replay without showing the mark.
+
+## Good to know
+
+- Because the spin attack button opens the menu, it does not spin while you drive.
+- Tested in Dolphin only. It is made to fit a real console's memory, but nobody has confirmed it on a GameCube, a Wii or Nintendont yet.
+- States cannot be loaded after the goal, on another course, or after leaving the race. They are not kept when you turn the game off.
+- The music does not go back when you load.
+- Ghosts, and Grand Prix and Story progress, are not blocked or marked after a load.
+- It has the same game ID as the original, so both use the same save file. Back up your save first.
+
+## Making the ISO
+
+You need Python 3, [Zig](https://ziglang.org) (set `ZIG` to the path of its program), your own ISO, and the [F-Zero GX decompilation](https://github.com/karamzov123/fzero-gx-decomp) in `reference/fzero-gx-decomp`.
+
+```
+py -3 tools/disc.py "your.iso" get game/GFZJ01
+py -3 tools/build.py
+py -3 tools/make_iso.py "F-Zero GX Practice.iso" "your.iso"
+```
+
+Your ISO is only read, never changed. The folders `game` and `build` and the new ISO hold parts of your game: don't share them.
+
+`src/practice.c` is the mod, a small program the game loads at the start.
+
+## Thanks
+
+To the F-Zero GX decompilation project and the F-Zero GX modding community. Programmed with the help of AI (Claude).
+
+F-Zero is a trademark of Nintendo. No licence has been chosen for this project yet, so please ask before reusing the code.

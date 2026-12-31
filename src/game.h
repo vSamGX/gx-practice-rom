@@ -1,0 +1,30 @@
+/* What the mod uses from the game. Names are the decomp's; tools/build.py finds their addresses in the Japanese version. */
+typedef unsigned char u8; typedef signed char s8; typedef unsigned short u16; typedef short s16; typedef unsigned int u32; typedef int s32; typedef float f32;
+typedef struct { u8 r, g, b, a; } Color;
+typedef struct { u16 buttons, analog; } PadWord;
+typedef struct { PadWord held, prev, pressed, released, repeat; } Pad;
+typedef struct { u16 button[4]; u32 stick[5]; } PadConfig; /* stick[2] side attack, [3] spin attack, [4] boost */
+typedef struct { char name[32]; void (*init)(void), (*update)(void), (*draw)(void), (*exit)(void); } Scene;
+enum { LEFT = 1, RIGHT = 2, DOWN = 4, UP = 8 };
+/* scenes and the race */
+extern Scene lbl_1_data_460[18]; extern s16 lbl_1_bss_3C2A; extern u8 lbl_1_bss_3C30[]; extern s32 lbl_1_bss_50F8, lbl_1_bss_26B50, lbl_1_bss_26C30; extern s8 lbl_1_bss_5104; extern s16 lbl_1_bss_50E8, lbl_1_bss_53F4;
+extern u8 *lbl_1_bss_3BE0, *lbl_1_bss_6D828, *lbl_1_bss_6EA04, *lbl_1_bss_6D85C[2], *lbl_1_bss_7AC58, *lbl_1_bss_85280, *lbl_1_bss_85284, *lbl_1_data_3F284[2], lbl_1_bss_854C8[], lbl_1_bss_85EC0[];
+void fn_1_36330(void), fn_1_36B10(void), fn_1_37AA8(void), fn_1_F2EDC(void), fn_1_F2EFC(void), fn_1_A0C68(void), fn_1_A0D20(void); s32 fn_1_86678(s32);
+/* pads */
+extern Pad lbl_1_bss_9F8[4]; extern PadConfig lbl_1_bss_AA0[4][3]; extern const PadConfig lbl_1_rodata_80; u8 pad_get_port_map(u32);
+/* memory */
+extern void *lbl_801A6744; void *fn_1_45D0(s32 heap, s32 size, const char *file, int line); void GXDrawDone(void), GXInvalidateVtxCache(void), DCFlushRange(void *, u32); u32 OSGetTick(void); int OSReport(const char *, ...);
+extern u32 lbl_801A63C0, lbl_801A66A0, lbl_801A66A4, lbl_801A66A8; extern u8 *lbl_801A66CC;
+#define lbl_1_bss_960_ ((u8 *)&lbl_1_bss_960)
+extern s16 lbl_1_bss_960;
+extern u8 lbl_1_bss_4[], lbl_1_bss_9C[], lbl_1_bss_978[], lbl_1_bss_D70[], lbl_1_bss_384C0[], lbl_1_bss_3E000[], lbl_1_bss_3E058[], lbl_1_bss_4BB9C[], lbl_1_bss_4E688[], lbl_1_bss_646E0[], lbl_1_bss_64710[], lbl_1_bss_6C710[], lbl_1_bss_6EA98[], lbl_1_bss_6F524[], lbl_1_bss_6F5C0[], lbl_1_bss_6F5F0[], lbl_1_bss_6F648[], lbl_1_bss_71690[], lbl_1_bss_7F028[], lbl_1_bss_7F0C0[];
+extern u8 lbl_1_data_2C70[], lbl_1_data_2ECC[], lbl_1_data_44F4[], lbl_1_data_5B6C[], lbl_1_data_644B[], lbl_1_data_6CA0[], lbl_1_data_FCD4[], lbl_1_data_1D628[], lbl_1_data_1DFA4[], lbl_1_data_20664[], lbl_1_data_2A7E0[], lbl_1_data_2C8D0[], lbl_1_data_2CC2C[], lbl_1_data_3C1E4[], lbl_1_data_3D230[], lbl_1_data_3D544[];
+/* text and flat drawing */
+void fn_1_49410(void), fn_1_494DC(s16 font), fn_1_49514(const Color *), fn_1_495C8(int align), fn_1_495FC(void), fn_1_4955C(f32, f32), fn_1_496FC(f32 x, f32 y), fn_1_4954C(f32 z), fn_1_4A0D8(const char *);
+void debug_draw_begin(void), debug_draw_end(void), debug_draw_rect_fill(s16 x, s16 y, s16 w, s16 h, Color), fn_800728A8(s32 type, s32 source, s32 dest, s32 op);
+
+extern s32 lbl_1_bss_25E80; void fn_1_105724(void), fn_1_37E98(void);
+typedef struct { void (*init)(void), (*update)(void), (*exit)(void); const char *name; } Phase; extern Phase lbl_1_data_5ABC[11]; void fn_1_46B4(s32 heap, void *, const char *file, int line);
+void fn_1_3F038(void), DCStoreRange(void *, u32), ICInvalidateRange(void *, u32);
+void fn_1_3B11C(void), fn_1_31C3C(u32 player);
+void fn_1_F3BC0(void), fn_1_154CD0(void *, u32), fn_1_154D84(void *), *fn_80008BA8(void *, const void *, u32), fn_1_495A0(f32 alpha);
