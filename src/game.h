@@ -28,3 +28,15 @@ typedef struct { void (*init)(void), (*update)(void), (*exit)(void); const char 
 void fn_1_3F038(void), DCStoreRange(void *, u32), ICInvalidateRange(void *, u32);
 void fn_1_3B11C(void), fn_1_31C3C(u32 player);
 void fn_1_F3BC0(void), fn_1_154CD0(void *, u32), fn_1_154D84(void *), *fn_80008BA8(void *, const void *, u32), fn_1_495A0(f32 alpha);
+/* the game's own pause menu, its window and sounds */
+extern char *lbl_1_data_5ED0[14]; extern u16 lbl_1_bss_25BE6; extern u8 lbl_1_bss_25BEA, lbl_1_bss_3C20; extern s32 lbl_1_bss_25BF4, lbl_1_bss_25C44; extern f32 lbl_1_bss_25BF8, lbl_1_bss_25C34, lbl_1_data_5B70;
+typedef struct { u8 requests; s8 steer, accel, brake; u8 pitch, side; } PadControl; extern PadControl lbl_1_bss_A88[4]; extern u8 lbl_1_bss_CC0[4]; u8 *fn_1_86254(s32 player);
+typedef struct { u32 image; f32 x, y, z, scale_x, scale_y, u0, v0, u1, v1; s16 rotation_z, rotation_y; f32 alpha; u32 flags; u32 rest[9]; } Packet; extern const Packet lbl_1_rodata_26F8;
+void fn_1_50A90(Packet *, s32, s32, s32 w, s32 h), sound_se_play_always(u32), fn_1_49590(f32), fn_1_495B0(u32);
+/* what is unlocked */
+extern u8 *lbl_1_bss_84420; s32 fn_1_FA180(s32 index, s32 bit);
+void fn_1_F7BE4(void), fn_1_F809C(void), fn_1_F89E4(void), fn_1_F8CF0(void), fn_1_F9CA0(void), fn_1_F9FEC(void), fn_1_FA070(void), fn_1_FA0BC(void), fn_1_FA69C(void), fn_1_F21B8(void), fn_1_4017C(void), fn_1_40224(void);
+/* two parts of the race's display: the pilot's face, the map */
+void fn_1_C6F8C(void), fn_1_C8294(const void *, u32, s32), fn_1_79654(void), *fn_1_634(void);
+void fn_1_C72D4(void), fn_1_C8DC0(s32), fn_1_CADC4(s32), fn_1_CC280(s32, s32, s32, s32), fn_1_CBC24(s32, s32, s32, s32, s32), fn_1_CB424(s32, s32, s32), fn_1_CB028(s32, s32), fn_1_CAB38(s32, s32, s32);
+typedef struct { u8 active, a[7]; Packet p; u32 b[8]; } Sprite; extern Sprite lbl_1_bss_4C688[64]; extern Packet *lbl_1_data_1C504; extern u16 lbl_1_bss_646D2; /* what is drawn flat this frame */

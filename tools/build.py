@@ -8,7 +8,7 @@ ZIG=os.environ.get('ZIG') or next(iter(glob.glob(os.path.expanduser('~/Downloads
 C=CFG;K=P+'/build/cache'
 def cc(src,o):
     env=dict(os.environ,ZIG_GLOBAL_CACHE_DIR=K,ZIG_LOCAL_CACHE_DIR=K)
-    subprocess.run([ZIG,'cc','-target','powerpc-freestanding-eabihf','-mcpu=750','-O2','-ffreestanding','-fno-builtin','-fno-stack-protector','-fno-pic','-fno-unwind-tables','-fno-asynchronous-unwind-tables','-fno-sanitize=all','-g0','-fno-jump-tables','-Wall','-DREGION_'+R,'-c',src,'-o',o],check=True,env=env)
+    subprocess.run([ZIG,'cc','-target','powerpc-freestanding-eabihf','-mcpu=750','-Os','-ffreestanding','-fno-builtin','-fno-stack-protector','-fno-pic','-fno-unwind-tables','-fno-asynchronous-unwind-tables','-fno-sanitize=all','-g0','-fno-jump-tables','-Wall','-DREGION_'+R,'-c',src,'-o',o],check=True,env=env)
 def link(obj,out,modid):
     d=open(obj,'rb').read();so=struct.unpack('>I',d[32:36])[0];n,si=struct.unpack('>HH',d[48:52]);S=[list(struct.unpack('>10I',d[so+40*i:so+40*i+40])) for i in range(n)]
     st=S[si][4];nm=lambda b,o:d[b+o:d.index(b'\0',b+o)].decode()
@@ -56,7 +56,9 @@ def link(obj,out,modid):
     e=[own[x][2] for x in('_prolog','_epilog','_unresolved')]
     struct.pack_into('>12I',f,0,modid,0,0,7,0x4c,0,0,3,bss,tab[0][1],imp,24);f[0x30:0x34]=bytes((1,1,1,0));struct.pack_into('>5I',f,0x34,*e,32,32);struct.pack_into('>I',f,0x48,fix)
     for i,x in enumerate(sec):struct.pack_into('>II',f,0x4c+8*i,*x)
-    open(out,'wb').write(f);print(os.path.basename(out),len(f),'bytes, working memory',bss)
+    open(out,'wb').write(f)
+    if len(f)+bss+32>0x8000:raise SystemExit('the module is too big for the 32 KB the loader takes: %d + %d'%(len(f),bss))
+    print(os.path.basename(out),len(f),'bytes, working memory',bss)
 CALL=0x3A0  # STUB: a function nothing calls (0xA0 bytes), and the last call before the main loop
 def race(out):
     """main.rel with the loader of fz.practice.rel in it, packed as the disc has it. The loader takes 32 KB off the top of the memory before the game shares it out, so nothing else moves."""

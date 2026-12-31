@@ -1,12 +1,12 @@
 # GX Practice ROM
 
-Save states for practising F-Zero GX: hold one button in a race, save or load with the D-pad, let go and drive on.
+Save states and practice settings for F-Zero GX: press one button in a race to pause, save or load with the D-pad, and drive on.
 
-This is an early version (v0.1.3). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
+This is an early version (v0.1.4). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
 
 ## What it does
 
-Hold the button you chose for the **spin attack** in the game's settings. The race stands still and a small menu shows:
+Press the button you chose for the **spin attack** in the game's settings. The race stands still until you press it again or load a state, and a small menu shows:
 
 | D-pad | |
 |---|---|
@@ -15,9 +15,19 @@ Hold the button you chose for the **spin attack** in the game's settings. The ra
 | Up | Save 2 |
 | Down | Load 2 |
 
-Let go of the button and the race goes on.
+After a load, a countdown of one second runs before the race goes on.
 
-- Works in Grand Prix, Time Attack, Practice, VS and Story Mode.
+**Practice Settings** is a new line in the pause menu of Practice mode:
+
+- Open this menu first when you pause
+- Countdown after a load: off to 10 seconds
+- Speed after a load: as saved, or a speed you choose
+- Game speed: 5 to 100 %, in steps of 5
+- Portrait and minimap: shown or hidden
+- Speedometer, energy meter, lap counter and timers: 50 to 200 %, or hidden
+- Unlock everything: on by default. Your save file is not changed by it
+
+- Save states work in Grand Prix, Time Attack, Practice, VS and Story Mode.
 - A state holds the whole race: your machine, the other racers, the clock and the track's moving parts.
 - **Time Attack records are safe.** After you load a state, that run cannot change the ranking, best lap or top speed. Retry, and runs count again.
 - **Replays can still be saved.** If a state was loaded in the run, this ISO shows a small SAVE STATES USED while the replay plays. The original game plays the same replay without showing the mark.
@@ -27,7 +37,8 @@ Let go of the button and the race goes on.
 - Because the spin attack button opens the menu, it does not spin while you drive.
 - Tested in Dolphin only. It is made to fit a real console's memory, but nobody has confirmed it on a GameCube, a Wii or Nintendont yet.
 - States cannot be loaded after the goal, on another course, or after leaving the race. They are not kept when you turn the game off.
-- The music does not go back when you load.
+- The music does not go back when you load, and slow motion does not slow the sound.
+- The practice settings go back to normal when you turn the game off.
 - Ghosts, and Grand Prix and Story progress, are not blocked or marked after a load.
 - It has the same game ID as the original, so both use the same save file. Back up your save first.
 

@@ -1,4 +1,5 @@
-/* GX Practice: hold the spin attack button in a race, the game stands still, and the D-pad saves or loads one of two states.
+/* GX Practice: press the spin attack button in a race, the game stands still, and the D-pad saves or loads one of two states. Press it
+   again, or load a state and wait for the countdown, and the race goes on. "Practice Settings" is a line in the pause menu of Practice mode.
    A state is the race program's own memory plus all small blocks of its heaps, packed. Sound, pads, loading and the memory card stay out of it. */
 #include "game.h"
 #define N(a) (sizeof(a) / sizeof(*(a)))
@@ -13,6 +14,9 @@ typedef struct { u32 size, parts, bigs; Part part[PARTS], big[BIGS]; u8 data[4];
 u8 *pool[2]; u32 poolSize[2]; static u32 *table;
 State *slot[2]; s32 course = -1, frozen, note, noteFor, lastTicks, lastSize, lastRaw, lastParts, saves, loads, shown, inits, exits, films, lost, lastTo, turned, dirty, refused, marked, stamps;
 static u32 clock[3]; static u8 before;
+/* the settings; they last until the console is switched off */
+s32 openFirst = 0, delay = 10 /* tenths of a second */, launch = -1 /* km/h, -1: as saved */, rate = 100 /* % */, noFace = 0, noMap = 0, size[4] = {100, 100, 100, 100} /* speed, energy, lap, times: %, 0: not shown */, unlocked = 1;
+s32 panel, line, wait, ran, stills;
 
 /* LZ4's block format, one stream per part; a stream ends where its part is full */
 typedef struct __attribute__((packed)) { u32 v; } Loose;
@@ -174,8 +178,9 @@ static s32 load(s32 k) {
 
 /* ---------- the picture ---------- */
 static const Color WHITE = {255, 255, 255, 0}, GOLD = {255, 214, 40, 0}, GREY = {128, 140, 156, 0}, CYAN = {110, 225, 255, 0}, RED = {255, 90, 80, 0};
+static f32 depth = 0.02f;
 static void text(f32 x, f32 y, const Color *c, f32 size, int align, const char *s) {
-    fn_1_49410(); fn_1_494DC(5); fn_1_4955C(size, size); fn_1_495C8(align); fn_1_495FC(); fn_1_4954C(0.02f);
+    fn_1_49410(); fn_1_494DC(5); fn_1_4955C(size, size); fn_1_495C8(align); fn_1_495FC(); fn_1_4954C(depth);
     fn_1_49514(c); fn_1_496FC(x, y); fn_1_4A0D8(s);
 }
 #define MX 320
@@ -203,7 +208,11 @@ static s32 spin(s32 port) { /* is the button held that this player chose for the
     if (f >> 31) return 0;
     return (p->held.buttons & f & 0xF7F) || (p->held.analog & (f >> 12 & 0xFFF));
 }
-static void ticksKeep(void) { clock[0] = lbl_801A66A0; clock[1] = lbl_801A66A4; clock[2] = lbl_801A66A8; }
+static s32 held; /* the race clocks go back to `clock` before the next frame */
+static void ticksKeep(void) { clock[0] = lbl_801A66A0; clock[1] = lbl_801A66A4; clock[2] = lbl_801A66A8; held = 1; }
+static void ticksBack(void) { if (held) { lbl_801A66A0 = clock[0]; lbl_801A66A4 = clock[1]; lbl_801A66A8 = clock[2]; } }
+static s32 practice(void) { return *(s16 *)lbl_1_bss_960_ == GAME && lbl_1_bss_3C30[5] == 3 && !(FLAGS & 0x800); }
+
 /* ---------- replays ---------- */
 /* A replay of a run with a loaded state gets 32 bytes more behind its last button. The game never reads that far, so the file plays in every
    version of the game; here the viewer shows a small line of text. */
@@ -220,40 +229,154 @@ static void *replayTake(void *to, const void *from, u32 size) { /* a replay file
     for (i = 0; i + 8 <= size / 4; i++) { for (k = 0; k < 8 && p[i + k] == s[k]; k++); if (k == 8) marked = 1; }
     return fn_80008BA8(to, from, size);
 }
+/* ---------- the settings ---------- */
+enum { START = 1 << 12, B_A = 1 << 8, B_B = 1 << 9, B_L = 1 << 6, B_R = 1 << 5, PRACTICE_ITEM = 10 /* "Status" of the pause menu, which the game never shows */ };
+enum { MOVE = 0xA9011300, OK = 0xA9011100, BACK = 0xA9011000 };
+static void unlockSet(s32 on);
+static void words2(f32 x, f32 y, const Color *c, f32 size, int align, const char *s) { /* the font of the pause menu, which has small letters and a point */
+    fn_1_49410(); fn_1_495FC(); fn_1_4954C(0.0006f); fn_1_495C8(align); fn_1_49590(0.4f); fn_1_495B0(0x80000000); fn_1_494DC(0x2A); fn_1_4955C(size, size);
+    fn_1_49514(c); fn_1_496FC(x, y); fn_1_4A0D8(s);
+}
+static char *number(char *o, s32 n) { char d[8]; s32 k = 0; do d[k++] = '0' + n % 10; while (n /= 10); while (k) *o++ = d[--k]; return o; }
+static char *put(char *o, const char *s) { while (*s) *o++ = *s++; *o = 0; return o; }
+static s32 within(s32 v, s32 low, s32 high) { return v < low ? low : v > high ? high : v; }
+enum { LINES = 11, WX = 320, WY = 46 };
+static s32 settings(s32 port) { /* one frame of the menu; 1: back, 2: on with the race */
+    static const char *const NAME[LINES] = {"Open This Menu First", "Countdown After Load", "Speed After Load", "Game Speed", "Portrait", "Minimap", "Speedometer", "Energy Meter", "Lap Counter", "Timers", "Unlock Everything"};
+    static const char *const HELP[LINES] = {"Start opens this menu instead of the pause menu.", "Time to get ready after loading a state.", "The machine goes on at this speed after loading.",
+        "Slow motion for the whole race.", "The pilot at the top left.", "The map of the course.", "Size on the screen. The smallest step hides it.", "Size on the screen. The smallest step hides it.", "Size on the screen. The smallest step hides it.", "Size on the screen. The smallest step hides it.", "Your memory card data stays as it is."};
+    static const Color YELLOW = {255, 242, 0, 0};
+    Pad *p = &lbl_1_bss_9F8[port]; u32 r = p->repeat.buttons | p->repeat.analog, b = p->pressed.buttons, n; s32 step = (r & RIGHT ? 1 : 0) - (r & LEFT ? 1 : 0), big = (r & B_R ? 1 : 0) - (r & B_L ? 1 : 0), i; char s[24], *o;
+    if (r & (UP | DOWN)) { line = (line + (r & UP ? LINES - 1 : 1)) % LINES; sound_se_play_always(MOVE); }
+    else if (step || big || b & B_A) {
+        if (line == 0) openFirst = !openFirst;
+        else if (line == 1) delay = within(delay + step + big * 10, 0, 100);
+        else if (line == 2) launch = launch < 0 ? (step + big > 0 ? (big > 0 ? 100 : 0) : -1) : step + big < 0 && !launch ? -1 : within(launch + step * 10 + big * 100, 0, 5000);
+        else if (line == 3) rate = within(rate + step * 5 + big * 25, 5, 100);
+        else if (line == 4) noFace = !noFace;
+        else if (line == 5) noMap = !noMap;
+        else if (line < 10) {
+            s32 *k = &size[line - 6], by = step * 10 + big * 50;
+            if (by) *k = !*k ? (by > 0 ? 40 + by : 0) : *k + by < 50 ? (*k > 50 && big ? 50 : 0) : within(*k + by, 50, 200); else *k = *k ? 0 : 100;
+        } else unlockSet(!unlocked);
+        if (step || big || !line || line > 3) sound_se_play_always(MOVE);
+    }
+    for (i = 0; i < LINES; i++) {
+        const Color *c = i == line ? &YELLOW : &WHITE; f32 y = WY + 72 + i * 23;
+        o = s;
+        if (i == 0 || i == 10) put(o, (i ? unlocked : openFirst) ? "On" : "Off");
+        else if (i == 4 || i == 5 || i > 5 && !size[i - 6]) put(o, i == 4 && !noFace || i == 5 && !noMap ? "Shown" : "Hidden");
+        else if (i > 5) put(number(o, size[i - 6]), " %");
+        else if (i == 1) { if (delay) { o = number(o, delay / 10); *o++ = '.'; o = number(o, delay % 10); put(o, " s"); } else put(o, "Off"); }
+        else if (i == 2) { if (launch >= 0) put(number(o, launch), " km/h"); else put(o, "As Saved"); }
+        else put(number(o, rate), " %");
+        words2(WX - 205, y, c, 0.7f, 8, NAME[i]); words2(WX + 205, y, c, 0.7f, 10, s);
+    }
+    depth = 0.0006f; text(WX, WY + 14, &WHITE, 1.0f, 9, "F-ZERO GX"); text(WX, WY + 34, &WHITE, 1.0f, 9, "[ PRACTICE ]"); depth = 0.02f;
+    words2(WX, WY + 336, &CYAN, 0.6f, 9, HELP[line]);
+    { static const char *const KEY[] = {"< >", "Change", "L  R", "Big Steps", "B", "Back", "Start", "Race"}; static const s16 AT[] = {-196, -158, -82, -44, 48, 66, 118, 164};
+      for (i = 0; i < 8; i++) words2(WX + AT[i], WY + 360, i & 1 ? &WHITE : &GOLD, 0.55f, 8, KEY[i]); }
+    { Packet w = lbl_1_rodata_26F8; w.x = WX; w.y = WY + 182; w.z = 0.0008f; w.flags = 10; w.image = 2; w.alpha = 1.0f; n = 480; fn_1_50A90(&w, 18, 45, n, 412); }
+    if (b & START) { sound_se_play_always(BACK); return 2; }
+    if (b & B_B) { sound_se_play_always(BACK); return 1; }
+    return 0;
+}
+
+/* ---------- the race ---------- */
+static s32 hush, quiet, credit, late;
+static void countdown(void) { /* the time left, big, each figure in its own place so that nothing jumps about */
+    s32 n = wait * 100 / 60, x = MX - 6; char s[2]; Color c = GOLD; f32 y = 190;
+    s[1] = 0; if (n >= 1000) { s[0] = '0' + n / 1000; words2(x - 104, y, &c, 2.6f, 9, s); }
+    s[0] = '0' + n / 100 % 10; words2(x - 50, y, &c, 2.6f, 9, s); words2(x - 14, y, &c, 2.6f, 9, ".");
+    s[0] = '0' + n / 10 % 10; words2(x + 22, y, &c, 2.6f, 9, s); s[0] = '0' + n % 10; words2(x + 76, y, &c, 2.6f, 9, s);
+}
+static void speedSet(void) { /* the machine goes on where it was heading, or where it looks if it stood still, at the chosen speed */
+    u8 *car = fn_1_86254(0); f32 *v, *m, want, now;
+    if (launch < 0 || !practice() || lbl_1_bss_3C2A != 0x29 || !car) return;
+    v = (f32 *)(car + 0x94); m = (f32 *)(car + 0x14C); want = launch * *(f32 *)(car + 8) / 216.0f; now = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+    if (now > 100.0f) { f32 r = now > 10000.0f ? now / 200.0f : 50.0f; s32 i; for (i = 0; i < 16; i++) r = (r + now / r) * 0.5f; r = want / r; v[0] *= r; v[1] *= r; v[2] *= r; }
+    else { v[0] = -m[2] * want; v[1] = -m[6] * want; v[2] = -m[10] * want; }
+    *(f32 *)(car + 0x17C) = launch;
+}
+static void run(s32 port) { /* one frame of the race as the game does it, or in slow motion now and then none */
+    s32 phase = lbl_1_bss_3C2A, open = lbl_1_bss_5104, slow = rate < 100 && practice() && (phase == 0x28 || phase == 0x29) && open == -1 && !(FLAGS & 2) && !lbl_1_bss_50F8 && lbl_1_bss_50E8 == -1 && lbl_1_bss_53F4 == -1, i;
+    hush = 0;
+    if (slow) {
+        for (i = 0; i < 4; i++) if (lbl_1_bss_9F8[i].pressed.buttons & START) late |= 1 << i;
+        credit += rate;
+        if (credit < 100) { if (!held) ticksKeep(); shown = 1; stills++; hush = credit + rate < 100; lbl_1_bss_26B50 = 1; return; }
+        credit -= 100; hush = credit + rate < 100;
+        for (i = 0; i < 4; i++) if (late >> i & 1) lbl_1_bss_9F8[i].pressed.buttons |= START;
+    }
+    late = 0; held = 0; ran++;
+    if (quiet) { lbl_1_bss_A88[port].requests &= ~0x20; lbl_1_bss_CC0[port] &= ~0x20; } /* the press that ended the pause is no spin attack */
+    if (open == PRACTICE_ITEM && !lbl_1_bss_25BF4 && practice() && lbl_1_bss_9F8[lbl_1_bss_3C20].pressed.buttons & B_A) { sound_se_play_always(OK); panel = 1; lbl_1_bss_25C44 = 0; lbl_1_bss_26B50 = 1; return; }
+    fn_1_36B10();
+    if (open == -1 && lbl_1_bss_5104 != -1) { /* the pause menu has just opened */
+        hush = 0;
+        if (practice() && FLAGS & 2 && lbl_1_bss_25BEA == 0) {
+            lbl_1_bss_25BE6 |= 1 << PRACTICE_ITEM; lbl_1_bss_25C34 += 24; lbl_1_data_5B70 -= 10;
+            if (openFirst) { panel = 1; line = 0; }
+        }
+    }
+    if (hush && lbl_1_bss_26B50) hush = 0;
+}
+static void bar(void) { /* under the figures: how much of the wait is left */
+    s32 all = delay * 6, w = all ? wait * 240 / all : 0;
+    debug_draw_begin(); fn_800728A8(1, 4, 5, 0);
+    rect(MX - 130, 148, 260, 84, 0x000614B4); rect(MX - 130, 148, 260, 2, 0x5ADCFFFF); rect(MX - 130, 230, 260, 2, 0x5ADCFFFF);
+    rect(MX - 120, 216, 240, 6, 0x28303CFF); rect(MX - w / 2, 216, w, 6, 0xFFD628FF);
+    debug_draw_end();
+}
 static void raceUpdate(void) {
-    s32 scene = *(s16 *)lbl_1_bss_960_, phase = lbl_1_bss_3C2A, port = fn_1_86678(0) & 0xFF, hold, i;
+    s32 scene = *(s16 *)lbl_1_bss_960_, phase = lbl_1_bss_3C2A, port = fn_1_86678(0) & 0xFF, hold, press, i, go = 0;
     if (port < 4) lastPort = port; else port = lastPort; /* past the goal the machine drives itself */
-    hold = port >= 0 && spin(port);
-    shown = 0;
+    hold = port >= 0 && spin(port); press = hold && !before; before = hold; if (!hold) quiet = 0;
+    shown = 0; ticksBack();
     if (marked && watching()) { text(612, 452, &WHITE, 0.45f, 10, "SAVE STATES USED"); }
     if (course != lbl_1_bss_3C30[6]) { course = lbl_1_bss_3C30[6]; slot[0] = slot[1] = 0; }
-    if (!frozen) {
-        s32 ok = hold && !before && (scene == GAME || scene == STORY) && (phase == 0x28 || phase == 0x29 || phase == 0x2B) && !(FLAGS & 0x802) && !lbl_1_bss_50F8 && lbl_1_bss_5104 == -1 && lbl_1_bss_50E8 == -1 && lbl_1_bss_53F4 == -1;
-        before = hold;
-        if (!ok) { fn_1_36B10(); return; }
-        if (FLAGS & 0x800000) fn_1_F2EDC();
-        fn_1_A0C68(); ticksKeep(); poolOpen(); frozen = 1; noteFor = 0;
+    if (panel == 1) { /* over the pause menu */
+        hush = 0; lbl_1_bss_25C44 = 0; lbl_1_bss_26B50 = 1; i = settings(lbl_1_bss_3C20);
+        if (!i) return;
+        panel = 0;
+        if (i == 1) { lbl_1_bss_5104 = PRACTICE_ITEM; return; }
+        lbl_1_bss_5104 = 0; lbl_1_bss_9F8[lbl_1_bss_3C20].pressed.buttons = B_A; fn_1_36B10(); return; /* "Continue" */
     }
-    lbl_801A66A0 = clock[0]; lbl_801A66A4 = clock[1]; lbl_801A66A8 = clock[2];
-    shown = 1;
-    if (hold) {
-        u16 b = lbl_1_bss_9F8[port].pressed.buttons; s32 t = OSGetTick();
+    if (!frozen) {
+        s32 ok = press && (scene == GAME || scene == STORY) && (phase == 0x28 || phase == 0x29 || phase == 0x2B) && !(FLAGS & 0x802) && !lbl_1_bss_50F8 && lbl_1_bss_5104 == -1 && lbl_1_bss_50E8 == -1 && lbl_1_bss_53F4 == -1;
+        if (!ok) { run(port < 0 ? 0 : port); return; }
+        if (FLAGS & 0x800000) fn_1_F2EDC();
+        fn_1_A0C68(); if (!held) ticksKeep(); poolOpen(); frozen = 1; noteFor = wait = panel = hush = 0;
+    } else if (panel == 2) {
+        i = settings(port); if (i) panel = 0; if (i == 2) go = 1;
+        press = 0;
+    } else {
+        u16 b = lbl_1_bss_9F8[port].pressed.buttons;
         i = b & LEFT ? 0 : b & UP ? 1 : b & RIGHT ? 2 : b & DOWN ? 3 : -1;
-        if (i >= 0) {
-            note = i > 1 ? load(i & 1) : phase > 0x29 ? GONE : save(i); noteFor = 60; ticksKeep(); lastTicks = OSGetTick() - t;
-        }
-        words();
-    } else { /* let go: one more still frame, then on, as the game's own pause does it */
-        frozen = 0; before = 0;
+        if (press) { if (wait) wait = 0; else go = 1; quiet = 1; } /* during the countdown: stay here after all */
+        else if (i >= 0) {
+            s32 t = OSGetTick();
+            wait = 0; note = i > 1 ? load(i & 1) : phase > 0x29 ? GONE : save(i); noteFor = 60; ticksKeep(); lastTicks = OSGetTick() - t;
+            if (note == LOADED) { speedSet(); wait = delay * 6; credit = 0; if (!wait) go = 1; }
+        } else if (b & START && !wait && practice()) { panel = 2; sound_se_play_always(OK); }
+    }
+    shown = 1;
+    if (!go && !panel) { if (wait) { countdown(); if (!--wait) go = 1; } else words(); }
+    if (go) { /* one more still frame, then on, as the game's own pause does it */
+        frozen = 0;
         if (FLAGS & 0x800000) fn_1_F2EFC();
         fn_1_A0D20();
     }
     lbl_1_bss_26B50 = 1;
 }
 static void raceDraw(void) {
-    if (!shown) { fn_1_37AA8(); return; }
-    lbl_1_bss_26B50 = 1; fn_1_37AA8(); lbl_1_bss_26B50 = 0; /* 0: the pads are read afresh for the next frame */
-    if (frozen) shapes();
+    if (!shown) {
+        fn_1_37AA8();
+        if (hush) { ticksKeep(); for (s32 i = 0; i < 3; i++) clock[i]++; lbl_1_bss_26B50 = 1; } /* the next frame stands still: the pads keep what they have for the one after */
+        return;
+    }
+    lbl_1_bss_26B50 = 1; fn_1_37AA8(); lbl_1_bss_26B50 = hush; /* 0: the pads are read afresh for the next frame */
+    if (frozen && !panel) { if (wait) bar(); else shapes(); }
 }
 /* The starting signal's screens show a film. The game drops it from memory when the countdown is over, which would make states from the
    start useless later, so build.py takes that call out and the film goes when the race is left. */
@@ -266,7 +389,7 @@ static void phaseExit(void) { /* from a race back to its start, or on to the nex
     }
     lastTo = to; phaseOut[lbl_1_bss_3C2A - 0x28]();
 }
-static void raceInit(void) { inits++; dirty = marked && watching(); lastPort = -1; pool[0] = pool[1] = 0; slot[0] = slot[1] = 0; frozen = before = shown = 0; course = -1; fn_1_36330(); }
+static void raceInit(void) { inits++; dirty = marked && watching(); lastPort = -1; pool[0] = pool[1] = 0; slot[0] = slot[1] = 0; frozen = before = shown = panel = wait = held = hush = quiet = credit = late = 0; course = -1; fn_1_36330(); }
 
 static void goalRecords(u32 player) { /* the goal of Time Attack: after a load the run beats nothing, so ranking, best lap, top speed and prizes stay as they are */
     u8 *s = lbl_1_bss_3C30, *res = s + 0xD4; u32 *time = (u32 *)(res + 0x24) + player, *lap = (u32 *)(res + 0x38) + player; u16 *speed = (u16 *)(res + 0x18) + player;
@@ -274,6 +397,64 @@ static void goalRecords(u32 player) { /* the goal of Time Attack: after a load t
     if (!dirty) { fn_1_31C3C(player); return; }
     *time = *lap = 0xFFFFFFFF; *speed = 0; fn_1_31C3C(player); *time = t; *lap = l; *speed = v;
     *(u32 *)(s + 0x1448) = l; *(u16 *)(s + 0x145C) = v; refused++; /* what the result shows of this run */
+}
+/* ---------- parts of the display, and everything unlocked ---------- */
+/* The game asks a few small functions what the player owns. They say yes to everything; the player's own data, in memory and on the card, is
+   never touched, and what the game gives away as a prize it still finds out by itself. */
+static s32 hasMachine(s16 k) { return (u32)k < 41; }
+static s32 hasPart(s16 k) { return (u32)k < 75; }
+static s32 hasCup(u8 k) { return k < 6; }
+static s32 yes(void) { return 1; }
+static s32 hasMovie(s32 k) { return (u32)k < 41; }
+static s32 hasGhost(void) { return 4; }
+static s32 hasChapter(u8 hard, u8 k) {
+    u32 own = *(u16 *)(lbl_1_bss_7F0C0 + 0x64 + hard * 0x30) & 0x8000 >> k, from = (u32)__builtin_return_address(0); const Module *m;
+    for (m = *(const Module **)0x800030C8; m; m = m->next) if (m->id == 7 && m->sections > 6) {
+        u32 at = m->section[1].at & ~3, size = m->section[1].size, *skip = (u32 *)(at + 0x9A0);
+        if (from - at >= size) break;
+        if (*skip == 0x40820014) { *skip = 0x48000014; DCStoreRange(skip, 4); ICInvalidateRange(skip, 4); } /* the one place where story mode looks by itself */
+        if (from == at + 0x4D4 || from == at + 0x189C || from == at + 0x29A4) return own; /* does something have to be saved; is it new */
+    }
+    return own ? own : hard < 3 && k < 10 ? 0x8000 >> k : 0;
+}
+static void faceDraw(const void *at, u32 n, s32 race) { if (!noFace || !practice()) fn_1_C8294(at, n, race); }
+static void mapDraw(void) { if (!noMap || !practice()) fn_1_79654(); }
+/* Speed, energy, lap and times: the game puts them into its list of flat pictures; what a part has added is then made bigger or smaller
+   towards its corner of the screen, or taken out again. */
+static u32 listFrom; static u8 busy[64];
+static void partBegin(void) { s32 i; listFrom = lbl_1_bss_646D2; for (i = 0; i < 64; i++) busy[i] = lbl_1_bss_4C688[i].active; }
+static void resize(Packet *p, f32 k, f32 x, f32 y, f32 dx, f32 dy) { p->x = x + dx + (p->x - x) * k; p->y = y + dy + (p->y - y) * k; p->scale_x *= k; p->scale_y *= k; }
+static void partEnd(s32 which, f32 x, f32 y, f32 dx, f32 dy) {
+    s32 i, percent = practice() ? size[which] : 100; f32 k = percent * 0.01f;
+    if (percent == 100 && dx == 0.0f && dy == 0.0f) return;
+    if (!percent) { lbl_1_bss_646D2 = listFrom; for (i = 0; i < 64; i++) if (!busy[i]) lbl_1_bss_4C688[i].active = 0; return; }
+    for (i = listFrom; i < lbl_1_bss_646D2; i++) resize(&lbl_1_data_1C504[i], k, x, y, dx, dy);
+    for (i = 0; i < 64; i++) if (!busy[i] && lbl_1_bss_4C688[i].active) resize(&lbl_1_bss_4C688[i].p, k, x, y, dx, dy);
+}
+static f32 grown(f32 by) { return practice() && size[1] > 100 ? (size[1] - 100) * 0.01f * by : 0.0f; } /* a bigger energy meter pushes its neighbours away */
+static void speedDraw(s32 a) { partBegin(); fn_1_CADC4(a); partEnd(0, 616, 452, 0, 0); }
+static void energyDraw(s32 a) { partBegin(); fn_1_C8DC0(a); partEnd(1, 616, 20, 0, 0); }
+static void lapDraw(s32 a, s32 b, s32 c, s32 d) {
+    f32 dx = -grown(136), by = -34 - (size[3] - 100) * 1.76f;
+    if (practice() && size[2] > 110 && size[3] && by < dx) dx = by; /* big enough to reach down to the times: beside them */
+    partBegin(); fn_1_CC280(a, b, c, d); partEnd(2, 466, 20, dx, 0);
+}
+#define TIMES(call) { partBegin(); call; partEnd(3, 616, 64, 0, grown(42)); }
+static void timeDraw(s32 a, s32 b, s32 c, s32 d, s32 f) TIMES(fn_1_CBC24(a, b, c, d, f))
+static void lapTimeDraw(s32 a, s32 b, s32 c) TIMES(fn_1_CB424(a, b, c))
+static void lapTimesDraw(s32 a, s32 b) TIMES(fn_1_CB028(a, b))
+static void starsDraw(s32 a, s32 b, s32 c) { if (size[3]) TIMES(fn_1_CAB38(a, b, c)) else fn_1_CAB38(a, b, c); } /* rivals thrown off the track, under the times */
+static u32 masterWon(void) { return lbl_1_bss_84420[2] & 1; }
+static u32 diamondWon(void) { return lbl_1_bss_84420[1] & 1; }
+static void unlockSet(s32 on) {
+    static void *const ASK[][2] = {{fn_1_F7BE4, hasMachine}, {fn_1_F809C, hasPart}, {fn_1_F89E4, hasCup}, {fn_1_F8CF0, yes}, {fn_1_F9CA0, hasChapter}, {fn_1_F9FEC, yes},
+        {fn_1_FA070, yes}, {fn_1_FA0BC, yes}, {fn_1_FA69C, hasMovie}, {fn_1_F21B8, hasGhost}};
+    static u32 was[N(ASK)]; u32 i;
+    for (i = 0; i < N(ASK); i++) {
+        u32 *p = ASK[i][0]; if (!was[i]) was[i] = *p;
+        *p = on ? 0x48000000 | ((u32)ASK[i][1] - (u32)p & 0x3FFFFFC) : was[i]; DCStoreRange(p, 4); ICInvalidateRange(p, 4);
+    }
+    unlocked = on;
 }
 static void turn(void *in, u32 n, void *from, void *to) { /* in the function `in` (n instructions), turn the call of `from` to `to` */
     u32 *p = in, i;
@@ -289,6 +470,12 @@ void _prolog(void) {
     turn(fn_1_F3BC0, 600, fn_1_154CD0, replayKeep); turn(fn_1_154D84, 40, fn_80008BA8, replayTake);
     DCStoreRange(fn_1_F3BC0, 2400); ICInvalidateRange(fn_1_F3BC0, 2400); DCStoreRange(fn_1_154D84, 160); ICInvalidateRange(fn_1_154D84, 160);
     DCStoreRange(fn_1_3F038, 160); ICInvalidateRange(fn_1_3F038, 160); DCStoreRange(fn_1_3B11C, 1600); ICInvalidateRange(fn_1_3B11C, 1600);
+    turn(fn_1_4017C, 42, fn_1_FA070, masterWon); turn(fn_1_40224, 32, fn_1_F9FEC, diamondWon); DCStoreRange(fn_1_4017C, 0x128); ICInvalidateRange(fn_1_4017C, 0x128);
+    turn(fn_1_C6F8C, 166, fn_1_C8294, faceDraw); DCStoreRange(fn_1_C6F8C, 0x298); ICInvalidateRange(fn_1_C6F8C, 0x298);
+    { static void *const OWN[][2] = {{fn_1_CADC4, speedDraw}, {fn_1_C8DC0, energyDraw}, {fn_1_CC280, lapDraw}, {fn_1_CBC24, timeDraw}, {fn_1_CB424, lapTimeDraw}, {fn_1_CB028, lapTimesDraw}, {fn_1_CAB38, starsDraw}};
+      for (i = 0; i < N(OWN); i++) turn(fn_1_C72D4, 86, OWN[i][0], OWN[i][1]); DCStoreRange(fn_1_C72D4, 0x158); ICInvalidateRange(fn_1_C72D4, 0x158); }
+    { u8 *loop = (u8 *)fn_1_634 - 0x200; turn(loop, 128, fn_1_79654, mapDraw); DCStoreRange(loop, 0x200); ICInvalidateRange(loop, 0x200); } /* the main loop */
+    lbl_1_data_5ED0[PRACTICE_ITEM] = "Practice Settings"; unlockSet(1);
     OSReport("GX PRACTICE %d\n", turned);
 }
 void _epilog(void) {}
