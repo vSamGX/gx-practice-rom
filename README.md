@@ -2,7 +2,7 @@
 
 Save states and practice settings for F-Zero GX: press one button in a race to pause, save or load with the D-pad, and drive on.
 
-This is an early version (v0.1.7). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
+This is an early version (v0.1.8). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
 
 ## What it does
 
@@ -22,7 +22,7 @@ A countdown of one second runs before the race goes on, after a load and after c
 
 **Practice Settings** is a new line in the pause menu of Practice mode:
 
-- Track and machine: choose, then A starts a new race with them
+- Track, machine and machine color: choose, then A starts a new race with them. Six ready-made custom machines are in the list: Gallant Star -G4, Quick Star -G4, Omega Gantlet -V2, Omega Bruiser -V2, Heavy Star -G4 and Hard Banger
 - Energy: what you have now, and what you have after a load
 - Open this menu first when you pause
 - Countdown before the race goes on: off to 10 seconds
@@ -33,8 +33,9 @@ A countdown of one second runs before the race goes on, after a load and after c
 - Screen display: show, hide, move (with the C-stick or the D-pad) and resize every part, or go back to the original game's look
 - Favorite saves: keep up to 12 save states in a list, for any track. Loading one takes you to its track, machine and rivals first
 - Auto rewind: on by default, see below
-- Show solid objects: red lines on everything off the road that you can really hit
-- Show machine hitbox: the exact shapes the game tests: a yellow sphere for solid objects, a blue one for rivals, a green frame for the rails
+- Solid Objects: red lines on everything off the road that you can really hit
+- Machine hitbox, in two parts: "Hitbox: Rails" is a green frame whose corners touch the road and rails, "Hitbox: Scenery" is a yellow ball that hits solid objects
+- Each of these three outlines is switched on by itself or together with the others, from 10 to 100 % opaque
 - Unlock everything: on by default. Your save file is not changed by it
 
 **Rewind**: in Practice mode a state is saved by itself every 5 seconds. Open the menu and push the C-stick left to go back to it, once more during the countdown to go back further.

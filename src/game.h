@@ -42,7 +42,7 @@ void fn_1_C72D4(void), fn_1_C8DC0(s32), fn_1_CADC4(s32), fn_1_CC280(s32, s32, s3
 typedef struct { u8 active, a[7]; Packet p; u32 b[8]; } Sprite; extern Sprite lbl_1_bss_4C688[64]; extern Packet *lbl_1_data_1C504; extern u16 lbl_1_bss_646D2; /* what is drawn flat this frame */
 /* which machine and course a race has, and starting one anew */
 typedef struct { u8 a, car, color, emblems, b, c; char name[5]; u8 level; } Entrant;
-typedef struct { u32 flags; Entrant e; u8 rest[0x81C0 - 16]; } MachineRecord; extern MachineRecord lbl_1_bss_5480[4];
+typedef struct { u8 id, a[3]; u32 color; } CarPart; typedef struct { u32 flags; Entrant e; u8 rest[0x81A4 - 16]; CarPart part[3]; u8 z[4]; } MachineRecord; /* parts: body, cockpit, booster */ char *fn_1_14FEAC(s16 body, s16 cockpit, s16 booster, char *name, s16 language); u32 fn_1_151BE8(s16 part, s16 column); extern MachineRecord lbl_1_bss_5480[4];
 typedef struct { s16 mode, a, players; u8 b[6]; struct { s16 a, car; u8 b[4], color, c[23]; } player[4]; u8 c[8]; u32 flags; u8 d[7], level[4]; u8 e[0x12C - 0xA3]; s16 rivals, f[4], restore, g, laps; } Choice; extern Choice lbl_1_bss_8B3A0;
 extern s8 lbl_1_bss_2625C[32]; extern u32 lbl_1_bss_25BA0, lbl_1_bss_6EAB4; extern void *lbl_1_bss_5100; void fn_1_4A00(s32, u8, void *), fn_1_8DBA4(u8);
 void fn_1_3EF8C(u8), fn_1_3FCB0(s32), fn_1_3FCD4(u32), fn_1_3ED8C(void *, u8 laps, u8, u8 course, u8, u8 racers, u32), fn_1_3EC88(u8, Entrant *), *fn_80008BEC(void *, int, u32);
