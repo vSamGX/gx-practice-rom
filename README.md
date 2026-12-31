@@ -2,7 +2,7 @@
 
 Save states and practice settings for F-Zero GX: press one button in a race to pause, save or load with the D-pad, and drive on.
 
-This is an early version (v0.1.4). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
+This is an early version (v0.1.5). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
 
 ## What it does
 
@@ -19,13 +19,19 @@ After a load, a countdown of one second runs before the race goes on.
 
 **Practice Settings** is a new line in the pause menu of Practice mode:
 
+- Track and machine: choose, then A starts a new race with them
+- Energy: what you have now, and what you have after a load
 - Open this menu first when you pause
 - Countdown after a load: off to 10 seconds
 - Speed after a load: as saved, or a speed you choose
 - Game speed: 5 to 100 %, in steps of 5
-- Portrait and minimap: shown or hidden
-- Speedometer, energy meter, lap counter and timers: 50 to 200 %, or hidden
+- Boost trainer: a meter, a color flash on the speedometer, or both
+- Screen display: show, hide, move and resize every part, or go back to the original game's look
 - Unlock everything: on by default. Your save file is not changed by it
+
+**On-screen data**, each part on its own: triggers, control stick, buttons, grip and air state, boost info, speed 224, exact energy, checkpoints, yaw, exact speeds and coordinates.
+
+**The boost trainer** helps with chaining boosts. The best timing is to hold the accelerator to the last frame of a boost, let go for exactly the wait that follows (0 to 10 frames, longer at higher speed), then press the accelerator and boost together. The meter counts down to that moment and shows how many frames early or late each of the three inputs was: green is perfect, yellow is 1 or 2 frames off, red is more.
 
 - Save states work in Grand Prix, Time Attack, Practice, VS and Story Mode.
 - A state holds the whole race: your machine, the other racers, the clock and the track's moving parts.
