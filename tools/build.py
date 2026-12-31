@@ -1,13 +1,14 @@
-"""build.py   compiles src/practice.c to build/fz.practice.rel and adds its loader to the race program: build/line__.bin (Japanese version)
+"""build.py   compiles src/practice.c to build/<game id>/fz.practice.rel and adds its loader to the race program: line__.bin there. REGION=E (US) or J (Japan)
 Needs zig (a C compiler): the ZIG variable, or the copy found below."""
 import os,sys,struct,subprocess,glob
 H=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,H);from rel import syms
-P=os.path.dirname(H);B=P+'/build';os.makedirs(B,exist_ok=True)
+from region import *
+os.makedirs(B,exist_ok=True)
 ZIG=os.environ.get('ZIG') or next(iter(glob.glob(os.path.expanduser('~/Downloads/*/*/toolchain/zig-*/zig.exe'))),'zig')
-C=P+'/reference/fzero-gx-decomp/config/GFZJ01/'
+C=CFG;K=P+'/build/cache'
 def cc(src,o):
-    env=dict(os.environ,ZIG_GLOBAL_CACHE_DIR=B+'/cache',ZIG_LOCAL_CACHE_DIR=B+'/cache')
-    subprocess.run([ZIG,'cc','-target','powerpc-freestanding-eabihf','-mcpu=750','-O2','-ffreestanding','-fno-builtin','-fno-stack-protector','-fno-pic','-fno-unwind-tables','-fno-asynchronous-unwind-tables','-fno-sanitize=all','-g0','-fno-jump-tables','-Wall','-c',src,'-o',o],check=True,env=env)
+    env=dict(os.environ,ZIG_GLOBAL_CACHE_DIR=K,ZIG_LOCAL_CACHE_DIR=K)
+    subprocess.run([ZIG,'cc','-target','powerpc-freestanding-eabihf','-mcpu=750','-O2','-ffreestanding','-fno-builtin','-fno-stack-protector','-fno-pic','-fno-unwind-tables','-fno-asynchronous-unwind-tables','-fno-sanitize=all','-g0','-fno-jump-tables','-Wall','-DREGION_'+R,'-c',src,'-o',o],check=True,env=env)
 def link(obj,out,modid):
     d=open(obj,'rb').read();so=struct.unpack('>I',d[32:36])[0];n,si=struct.unpack('>HH',d[48:52]);S=[list(struct.unpack('>10I',d[so+40*i:so+40*i+40])) for i in range(n)]
     st=S[si][4];nm=lambda b,o:d[b+o:d.index(b'\0',b+o)].decode()
@@ -56,25 +57,29 @@ def link(obj,out,modid):
     struct.pack_into('>12I',f,0,modid,0,0,7,0x4c,0,0,3,bss,tab[0][1],imp,24);f[0x30:0x34]=bytes((1,1,1,0));struct.pack_into('>5I',f,0x34,*e,32,32);struct.pack_into('>I',f,0x48,fix)
     for i,x in enumerate(sec):struct.pack_into('>II',f,0x4c+8*i,*x)
     open(out,'wb').write(f);print(os.path.basename(out),len(f),'bytes, working memory',bss)
-STUB=0x14F7AC;CALL=0x3A0  # a function nothing calls (0xA0 bytes), and the last call before the main loop
+CALL=0x3A0  # STUB: a function nothing calls (0xA0 bytes), and the last call before the main loop
 def race(out):
     """main.rel with the loader of fz.practice.rel in it, packed as the disc has it. The loader takes 32 KB off the top of the memory before the game shares it out, so nothing else moves."""
     from rel import Rel
     from disc import crypt,unlz
-    d=bytearray(open(P+'/game/GFZJ01/main.rel','rb').read());r=Rel(P+'/game/GFZJ01/main.rel');T=r.sec[1][0];w=lambda a:struct.unpack_from('>I',d,T+a)[0]
+    M={n:a for a,n in syms(C+'main_rel/symbols.txt')['.text']};D={n:a for l in syms(C+'symbols.txt').values() for a,n in l}
+    STUB,PRINT,UNPACK,FILM=[M[n] for n in('fn_1_1528D0','fn_1_107900','fn_1_A5AA0','fn_1_105724')];COUNT=M['start_countdown']+0x108
+    dol=open(GAME+'/main.dol','rb').read();i=next(i for i in range(0x100,len(dol)-8,4) if dol[i:i+2]==b'\x3d\xa0' and dol[i+4:i+6]==b'\x61\xad')  # lis r13; ori r13: where its small variables are
+    ARENA=(D['__OSArenaHi']-struct.unpack('>I',dol[i+2:i+4]+dol[i+6:i+8])[0])&0xffff;HEAP=D['OSSetCurrentHeap'];NEW=D['OSCreateHeap']-HEAP
+    d=bytearray(open(GAME+'/main.rel','rb').read());r=Rel(GAME+'/main.rel');T=r.sec[1][0];w=lambda a:struct.unpack_from('>I',d,T+a)[0]
     def put(a,old,new):
         if old is not None and w(a)!=old:raise SystemExit('main.rel is not the one expected at %X: %08X'%(a,w(a)))
         struct.pack_into('>I',d,T+a,new)
     bl=lambda a,to:0x48000001|(to-a)&0x3fffffc
-    put(CALL,bl(CALL,0x104B14),bl(CALL,STUB))
-    put(0x34664,bl(0x34664,0x102948),0x60000000)  # start_countdown keeps the film of the starting signal (see raceExit)
+    put(CALL,bl(CALL,PRINT),bl(CALL,STUB))
+    put(COUNT,bl(COUNT,FILM),0x60000000)  # start_countdown keeps the film of the starting signal (see raceExit)
     if w(STUB+0x9C)!=0x4E800020:raise SystemExit('the free place is not free')
-    name=b'fz.practice.rel\0';c=[0x7C0802A6,0x9421FFF0,0x90010014,0x93E1000C,0x93C10008,('bl',0x104B14),
-       0x3FE08000,0x63FF8E80,                       # r31 = OSSetCurrentHeap
-       0x808D83F0,0x38648000,0x906D83F0,            # __OSArenaHi 0x8000 lower
-       0x399F00DC,0x7D8903A6,0x4E800421,            # OSCreateHeap(new top, old top)
+    name=b'fz.practice.rel\0';c=[0x7C0802A6,0x9421FFF0,0x90010014,0x93E1000C,0x93C10008,('bl',PRINT),
+       0x3FE00000|HEAP>>16,0x63FF0000|HEAP&0xffff,                       # r31 = OSSetCurrentHeap
+       0x808D0000|ARENA,0x38648000,0x906D0000|ARENA,            # __OSArenaHi 0x8000 lower
+       0x399F0000|NEW,0x7D8903A6,0x4E800421,            # OSCreateHeap(new top, old top)
        0x7FE903A6,0x4E800421,0x7C7E1B78,            # work in it, remember the heap before
-       0x429F0005,0x7C6802A6,('name',3),('obj',4),('bl',0xA4F14),0x7FC3F378,0x7FE903A6,0x4E800421,
+       0x429F0005,0x7C6802A6,('name',3),('obj',4),('bl',UNPACK),0x7FC3F378,0x7FE903A6,0x4E800421,
        0x83C10008,0x83E1000C,0x80010014,0x7C0803A6,0x38210010,0x4E800020]
     at=STUB+4*len(c);here=STUB+4*(c.index(0x429F0005)+1)
     if len(c)*4+24>0xA0:raise SystemExit('the loader is too long')
@@ -94,16 +99,15 @@ def race(out):
             elif t!=201 and sec==1 and STUB<=p<STUB+0xA0:d[o+2]=0;n+=1
             o+=8
     if n!=2:raise SystemExit('expected 2 links in the free place, found %d'%n)
-    open(B+'/main.rel','wb').write(d);x=B+'/squash.exe'
-    if not os.path.exists(x):subprocess.run([ZIG,'cc','-O2',H+'/squash.c','-o',x],check=True,env=dict(os.environ,ZIG_GLOBAL_CACHE_DIR=B+'/cache',ZIG_LOCAL_CACHE_DIR=B+'/cache'))
+    open(B+'/main.rel','wb').write(d);x=P+'/build/squash.exe'
+    if not os.path.exists(x):subprocess.run([ZIG,'cc','-O2',H+'/squash.c','-o',x],check=True,env=dict(os.environ,ZIG_GLOBAL_CACHE_DIR=K,ZIG_LOCAL_CACHE_DIR=K))
     subprocess.run([x,B+'/main.rel',B+'/main.lz'],check=True);z=open(B+'/main.lz','rb').read()
     if unlz(z)!=bytes(d):raise SystemExit('packing went wrong')
-    open(out,'wb').write(crypt(z,'J'));print(os.path.basename(out),len(z),'bytes, the original has',os.path.getsize(P+'/game/GFZJ01/line__.bin'))
+    open(out,'wb').write(crypt(z,R));print(os.path.basename(out),len(z),'bytes, the original has',os.path.getsize(GAME+'/line__.bin'))
 def dev():
-    """build/dev.json: Dolphin lays the two files over the disc, for quick tests"""
+    """dev.json: Dolphin lays the two files over the disc, for quick tests"""
     import json
-    from live import ISO
-    b=B.replace('\\','/');open(B+'/dev.xml','w').write('<wiidisc version="1"><id game="GFZJ01"/><options><section name="P"><option name="P" id="p" default="1"><choice name="On"><patch id="p"/></choice></option></section></options><patch id="p" root="/"><file disc="/fz.practice.rel" external="fz.practice.rel" resize="true" create="true"/><file disc="/enemy_line/line__.bin" external="line__.bin" resize="true"/></patch></wiidisc>')
+    b=B.replace('\\','/');open(B+'/dev.xml','w').write('<wiidisc version="1"><id game="'+ID+'"/><options><section name="P"><option name="P" id="p" default="1"><choice name="On"><patch id="p"/></choice></option></section></options><patch id="p" root="/"><file disc="/fz.practice.rel" external="fz.practice.rel" resize="true" create="true"/><file disc="/enemy_line/line__.bin" external="line__.bin" resize="true"/></patch></wiidisc>')
     json.dump({'type':'dolphin-game-mod-descriptor','version':1,'display-name':'GX Practice','base-file':ISO,'riivolution':{'patches':[{'xml':b+'/dev.xml','root':b,'options':[{'section-name':'P','option-id':'p','choice':1}]}]}},open(B+'/dev.json','w'))
 if __name__=='__main__':
     cc(P+'/src/practice.c',B+'/practice.o');link(B+'/practice.o',B+'/fz.practice.rel',77)

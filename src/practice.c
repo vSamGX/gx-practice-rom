@@ -57,7 +57,11 @@ static const u8 *spread(const u8 *i, u8 *o, u32 n) {
 
 /* ---------- what belongs to a state ---------- */
 #define BSS (lbl_1_bss_960_ - 0x960)
+#ifdef REGION_J
 #define BSS_SIZE 0x8FE84
+#else
+#define BSS_SIZE 0x8FEA4
+#endif
 static u8 *const STAY[][2] = { /* parts of the race program's memory that must not go back in time, lowest first */
     {lbl_1_bss_4, lbl_1_bss_9C},                 /* the main loop's buffers */
     {lbl_1_bss_978, lbl_1_bss_D70},              /* pads */

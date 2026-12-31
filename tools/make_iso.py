@@ -3,12 +3,13 @@ Only reads the original. The result holds game data: for the user alone, never t
 import sys,os,shutil,struct,hashlib
 H=os.path.dirname(os.path.abspath(__file__));P=os.path.dirname(H);sys.path.insert(0,H)
 from disc import Disc
-ISO='F:/GAMES/GameCube/FZGX_JP.iso';SHA=None
+from region import *
 def make(out,iso=ISO):
     if os.path.abspath(out).lower().startswith('f:'):raise SystemExit('never on F:')
     d=Disc(iso)
-    if d.id!='GFZJ01':raise SystemExit('this is not the Japanese F-Zero GX')
-    line,mod=[open(P+'/build/'+n,'rb').read() for n in('line__.bin','fz.practice.rel')]
+    if d.id!=ID:raise SystemExit('this is not the %s F-Zero GX'%NAME)
+    if d.read('enemy_line/line__.bin')!=open(GAME+'/line__.bin','rb').read():raise SystemExit('this F-Zero GX was changed before: use the original')
+    line,mod=[open(B+'/'+n,'rb').read() for n in('line__.bin','fz.practice.rel')]
     at,old=d.files['enemy_line/line__.bin']
     h=bytearray(d.at(0,0x440));dol,fst,n,most=struct.unpack('>4I',h[0x420:0x430]);t=bytearray(d.at(fst,n));cnt=struct.unpack('>I',t[8:12])[0]
     if len(line)>old:raise SystemExit('the race program became too long')
@@ -56,4 +57,4 @@ def make(out,iso=ISO):
     g=Disc(out);bad=[k for k,v in d.files.items() if g.files.get(k)!=v]
     if bad!=['enemy_line/line__.bin'] or g.read('enemy_line/line__.bin')!=line or g.read('fz.practice.rel')!=mod:raise SystemExit('the check failed: %s'%bad)
     print(out,os.path.getsize(out)>>20,'MB, checked')
-if __name__=='__main__':make(sys.argv[1] if len(sys.argv)>1 else P+'/build/F-Zero GX Practice.iso',*sys.argv[2:3])
+if __name__=='__main__':make(sys.argv[1] if len(sys.argv)>1 else P+'/build/F-Zero GX Practice %s.iso'%NAME.replace('Japanese','JP'),*sys.argv[2:3])

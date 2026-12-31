@@ -2,7 +2,7 @@
 
 Save states for practising F-Zero GX: hold one button in a race, save or load with the D-pad, let go and drive on.
 
-This is an early version (v0.1.2). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the Japanese F-Zero GX (GFZJ01).
+This is an early version (v0.1.3). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
 
 ## What it does
 
@@ -36,10 +36,12 @@ Let go of the button and the race goes on.
 You need Python 3, [Zig](https://ziglang.org) (set `ZIG` to the path of its program), your own ISO, and the [F-Zero GX decompilation](https://github.com/karamzov123/fzero-gx-decomp) in `reference/fzero-gx-decomp`.
 
 ```
-py -3 tools/disc.py "your.iso" get game/GFZJ01
+py -3 tools/disc.py "your.iso" get game/GFZE01
 py -3 tools/build.py
 py -3 tools/make_iso.py "F-Zero GX Practice.iso" "your.iso"
 ```
+
+These steps are for the US version. The Japanese one (GFZJ01) can still be built by setting `REGION=J`, but the US version is the one being worked on.
 
 Your ISO is only read, never changed. The folders `game` and `build` and the new ISO hold parts of your game: don't share them.
 
