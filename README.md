@@ -2,7 +2,7 @@
 
 Save states and practice settings for F-Zero GX: press one button in a race to pause, save or load with the D-pad, and drive on.
 
-This is an early version (v0.1.8). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
+This is an early version (v0.1.10). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
 
 ## What it does
 
@@ -33,6 +33,8 @@ A countdown of one second runs before the race goes on, after a load and after c
 - Screen display: show, hide, move (with the C-stick or the D-pad) and resize every part, or go back to the original game's look
 - Favorite saves: keep up to 12 save states in a list, for any track. Loading one takes you to its track, machine and rivals first
 - Auto rewind: on by default, see below
+- Music: the track's own, off, or any song of the game: 12 tracks and their final laps, classic, story and menu songs, and the themes of all 41 pilots
+- Ghosts: race the staff ghost, or a ghost or replay file from a memory card, in Practice; its racing line can be shown on the road, behind it or the whole lap
 - Solid Objects: red lines on everything off the road that you can really hit
 - Machine hitbox, in two parts: "Hitbox: Rails" is a green frame whose corners touch the road and rails, "Hitbox: Scenery" is a yellow ball that hits solid objects
 - Each of these three outlines is switched on by itself or together with the others, from 10 to 100 % opaque

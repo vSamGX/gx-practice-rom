@@ -9,7 +9,7 @@
 typedef struct Cell { struct Cell *prev, *next; u32 size, pad[5]; } Cell;
 typedef struct { s32 size; Cell *free, *used; } Heap;
 typedef struct { u8 *at; u32 size; } Part;
-enum { PARTS = 700, BIGS = 160, SMALL = 0x10200, RESERVE = 0x20000, TABLE = 4096, MOST = 0x80000, CHUNK = 0x10000, ROOM = 0xC24000, ROOMS = 0xF24000, FAVS = 12, BLOBS = 20 };
+enum { PARTS = 700, BIGS = 160, SMALL = 0x10200, RESERVE = 0x20000, TABLE = 4096, MOST = 0x80000, CHUNK = 0x10000, ROOM = 0xC24000, ROOMS = 0xF24000, FAVS = 12, BLOBS = 34 };
 typedef struct { u32 size, parts, bigs; Part part[PARTS], big[BIGS]; u8 data[4]; } State;
 
 static u32 *table;
@@ -17,9 +17,10 @@ static u32 *table;
 /* machines built from parts (car 50, the parts in the player's record): numbers of body, cockpit and booster in one, as the game does it for their names */
 #define MIX(b, c, o) ((b) << 10 | ((c) - 25) << 5 | ((o) - 50))
 static u32 partsNow(void) { const CarPart *q = lbl_1_bss_5480[0].part; return MIX(q[0].id, q[1].id, q[2].id); }
-typedef struct { u32 at, size, sum, seed, mark; s32 born; State *lo; s16 kmh; u8 course, car, energy, racers; u16 parts; } Blob;
+typedef struct { u32 at, size, sum, seed, mark; s32 born; State *lo; s16 kmh; u8 course, car, energy, racers; u16 parts; u8 ghost /* the one that ran in that race */, pad; } Blob;
 Blob blob[BLOBS]; s32 slot[2], rew[3], fav[FAVS] /* numbers of blobs, + 1 */; s32 course = -1, frozen, note, noteFor, lastTicks, lastSize, lastRaw, lastParts, saves, loads, shown, inits, exits, films, lost, lastTo, turned, dirty, refused, marked, stamps;
 static u32 clock[3]; static u8 before;
+s32 ghost, tape, back /* numbers of blobs: the ghost chosen, a replay to be played, what the selection screens chose */; extern s32 racing; static s32 ghostFixed(const void *);
 /* the settings; they last until the console is switched off */
 s32 openFirst = 0, delay = 10 /* tenths of a second */, launch = -1 /* km/h, -1: as saved */, charge = 0 /* energy after a load in %, 0: as saved */, rate = 100 /* % */, unlocked = 1;
 s32 panel, line, page, item, wait, ran, stills, newCar = -1, newCourse = -1, newPaint = -1 /* chosen in the menu, -1: as it is */, again, anews, train, moving /* the display part that is being moved, + 1 */;
@@ -89,7 +90,7 @@ static u8 *const DATA[][2] = { /* the few places of its .data that change */
     {lbl_1_data_2C70, lbl_1_data_2ECC}, {lbl_1_data_44F4, lbl_1_data_44F4 + 16}, {lbl_1_data_5B6C, lbl_1_data_5B6C + 0x40}, {lbl_1_data_644B - 3, lbl_1_data_644B + 1},
     {lbl_1_data_6CA0, lbl_1_data_6CA0 + 0x20}, {lbl_1_data_FCD4, lbl_1_data_FCD4 + 0x80}, {lbl_1_data_1D628, lbl_1_data_1D628 + 0xA0}, {lbl_1_data_1DFA4, lbl_1_data_1DFA4 + 0xC},
     {lbl_1_data_20664, lbl_1_data_20664 + 4}, {lbl_1_data_2A7E0, lbl_1_data_2A7E0 + 0xA4}, {lbl_1_data_2C8D0, lbl_1_data_2C8D0 + 4}, {lbl_1_data_2CC2C, lbl_1_data_2CC2C + 4},
-    {lbl_1_data_3C1E4, lbl_1_data_3C1E4 + 4}, {lbl_1_data_3D230, lbl_1_data_3D230 + 4}, {lbl_1_data_3D544, lbl_1_data_3D544 + 0xC},
+    {lbl_1_data_3C1E4, lbl_1_data_3C1E4 + 4}, {lbl_1_data_3D230, lbl_1_data_3D230 + 4}, {lbl_1_data_3D544, lbl_1_data_3D544 + 0xC}, {(u8 *)lbl_1_data_3E52C, (u8 *)lbl_1_data_3E52C + 16} /* what the ghosts do */,
 };
 typedef struct Module { u32 id; struct Module *next, *prev; u32 sections; struct { u32 at, size; } *section; } Module;
 enum { GAME = 2, STORY = 9 };
@@ -120,7 +121,7 @@ static s32 collect(State *s) {
         for (c = h[i].used; c; c = c->next) {
             u8 *p = (u8 *)(c + 1); u32 big = c->size > SMALL ? p != lbl_1_bss_3BE0 && p != lbl_1_bss_6D828 && p != lbl_1_bss_6EA04 /* course, engine flames */
                 : p == lbl_1_bss_6D85C[1] || p == lbl_1_bss_7AC58 /* never change: faces, the CPU drivers' lines */
-                || p == lbl_1_bss_85280 || p == lbl_1_bss_85284 || p == lbl_1_data_3F284[0] || p == lbl_1_data_3F284[1]; /* that thread's memory */
+                || p == lbl_1_bss_85280 || p == lbl_1_bss_85284 || p == lbl_1_data_3F284[0] || p == lbl_1_data_3F284[1] || ghostFixed(p); /* that thread's memory */
             if (p == lbl_1_bss_3BE0) { /* of the course file only its things (0x40 each) and their movements change */
                 u8 *from = *(u8 **)(p + 0x70), *to = *(u8 **)(p + 0x54) + *(u32 *)(p + 0x48) * 0x40, *end = (u8 *)c + c->size;
                 if (from > p && from < to && to <= end) { if (!add(s, c, sizeof *c) || !add(s, from, to - from)) return 0; continue; }
@@ -161,7 +162,8 @@ static void carry(s32 out, void *main, u32 at, u32 n) { /* between main and soun
 static u32 sumOf(const void *at, u32 n) { const u32 *p = at; u32 x = 0; for (n = (n + 3) / 4; n; n--) x = (x << 1 | x >> 31) + *p++; return x; }
 static struct { State *s; u8 *raw, *w, *end; s32 stage /* 1 packing, 2 sending */, to; u32 part, done, sent; } job;
 u32 raceSeed; s32 ages;
-static s32 used(s32 i) { s32 k; if (job.to == i) return 1; for (k = 0; k < 2; k++) if (slot[k] == i) return 1; for (k = 0; k < 3; k++) if (rew[k] == i) return 1; for (k = 0; k < FAVS; k++) if (fav[k] == i) return 1; return 0; }
+static s32 held1(s32 i) { s32 k; if (job.to == i || ghost == i || racing == i || tape == i || back == i) return 1; for (k = 0; k < 2; k++) if (slot[k] == i) return 1; for (k = 0; k < 3; k++) if (rew[k] == i) return 1; for (k = 0; k < FAVS; k++) if (fav[k] == i) return 1; return 0; }
+static s32 used(s32 i) { s32 k; if (held1(i)) return 1; for (k = 1; k <= BLOBS; k++) if (blob[k - 1].ghost == i && held1(k)) return 1; return 0; }
 static s32 place(u32 size) { /* room for a state in the sound memory; the oldest rewind states give way */
     s32 i, k, n; u32 at;
     size = (size + 31) & ~31;
@@ -172,7 +174,7 @@ static s32 place(u32 size) { /* room for a state in the sound memory; the oldest
             at = i ? blob[i - 1].at + blob[i - 1].size : ROOM;
             if (at + size > ROOMS) continue;
             for (k = 1; k <= BLOBS; k++) if (used(k) && at < blob[k - 1].at + blob[k - 1].size && blob[k - 1].at < at + size) break;
-            if (k > BLOBS) { blob[n - 1].at = at; blob[n - 1].size = size; return n; }
+            if (k > BLOBS) { blob[n - 1].at = at; blob[n - 1].size = size; blob[n - 1].ghost = 0; return n; }
         }
         for (i = 2; i >= 0 && !rew[i]; i--);
         if (i < 0) return 0;
@@ -205,7 +207,7 @@ static s32 jobStep(s32 much) { /* 0: goes on, else the number of the finished st
         much -= n; job.done += n;
         if (job.done == p->size) { job.done = 0; if (++job.part == s->parts) {
             Blob *b; s->size = job.w - (u8 *)s; job.to = place(s->size); if (!job.to) { jobDrop(); return -1; }
-            b = &blob[job.to - 1]; b->lo = s; b->seed = raceSeed; b->course = lbl_1_bss_3C30[6]; b->racers = lbl_1_bss_3C30[9]; b->car = lbl_1_bss_2625C[0]; b->parts = partsNow(); b->sum = sumOf(s, s->size); lastSize = s->size; lastParts = s->parts; job.stage = 2;
+            b = &blob[job.to - 1]; b->lo = s; b->seed = raceSeed; b->course = lbl_1_bss_3C30[6]; b->racers = lbl_1_bss_3C30[9]; b->car = lbl_1_bss_2625C[0]; b->parts = partsNow(); b->ghost = racing; b->sum = sumOf(s, s->size); lastSize = s->size; lastParts = s->parts; job.stage = 2;
         } }
     }
     if (job.stage == 2 && much > 0) {
@@ -324,7 +326,7 @@ static char *number(char *o, s32 n) { char d[8]; s32 k = 0; do d[k++] = '0' + n 
 static char *put(char *o, const char *s) { while (*s) *o++ = *s++; *o = 0; return o; }
 static s32 within(s32 v, s32 low, s32 high) { return v < low ? low : v > high ? high : v; }
 enum { WX = 320, WY = 46 };
-enum { FIRST, DELAY, LAUNCH, RATE, UNLOCK, TRACK, MACHINE, ENERGY, CHARGE, EARLY, ENDLESS, TRAIN, LEAD, DISPLAY, FAVORITES, REWIND, SOLIDS, HITBOX, COLOR, BALL, LAYOUT, PIECES, KEEP = 64, FAV = 66 };
+enum { FIRST, DELAY, LAUNCH, RATE, UNLOCK, TRACK, MACHINE, ENERGY, CHARGE, EARLY, ENDLESS, TRAIN, LEAD, DISPLAY, FAVORITES, REWIND, SOLIDS, HITBOX, COLOR, BALL, MUSIC, GHOSTS, TRAIL, LAYOUT, PIECES, KEEP = 64, FAV = 66 };
 /* the parts of the display: the game's own, then ours. Size in %, 0: not shown; moved by x, y from the usual place */
 enum { P_SPEED, P_METER, P_LAP, P_TIME, P_PLACE, P_FACE, P_MAP, O_TRIGGER, O_STICK, O_BUTTON, O_GRIP, O_BOOST, O_224, O_ENERGY, O_CHECK, O_YAW, O_PACE, O_SPOT, O_TIMING, NPARTS };
 typedef struct { s16 size, x, y; } Piece;
@@ -335,7 +337,7 @@ static const struct { const char *name; s16 x, y; Piece p; } PART[NPARTS] = { /*
 static const s16 EDGE[NPARTS] = {640, 640, 320, 640, 320, 0, 640, 0, 0, 0, 0, 640, 640, 640, 0, 0, 0, 0, 320}; /* the side of the screen each belongs to */
 Piece part[NPARTS]; static s32 layout;
 static void layoutSet(s32 k) { s32 i; layout = k; for (i = 0; i < NPARTS; i++) { part[i] = PART[i].p; if (k) { part[i].size = i < O_TRIGGER || i == O_TIMING ? 100 : 0; part[i].x = part[i].y = 0; } } }
-static const u8 MAIN[] = {TRACK, MACHINE, COLOR, ENERGY, CHARGE, LAUNCH, DELAY, RATE, EARLY, ENDLESS, FAVORITES, REWIND, DISPLAY, SOLIDS, HITBOX, BALL, TRAIN, LEAD, UNLOCK, FIRST}; enum { MROWS = 20, SHOWN = 11 };
+static const u8 MAIN[] = {TRACK, MACHINE, COLOR, ENERGY, CHARGE, LAUNCH, DELAY, RATE, EARLY, ENDLESS, FAVORITES, REWIND, GHOSTS, TRAIL, MUSIC, DISPLAY, SOLIDS, HITBOX, BALL, TRAIN, LEAD, UNLOCK, FIRST}; enum { MROWS = 23, SHOWN = 11 };
 static s32 rowItem(s32 i) { return page == 2 ? KEEP + i : page ? LAYOUT + i : MAIN[i]; }
 static s32 favorites(void) { s32 n = 0; while (n < FAVS && fav[n]) n++; return n; }
 static s32 rowsOf(void) { return page == 2 ? 2 + favorites() : page ? NPARTS + 1 : MROWS; }
@@ -382,14 +384,51 @@ static s32 paintNow(void) { const MachineRecord *q = lbl_1_bss_5480; s32 i, k; /
 }
 static const char *carName(s32 car, u32 parts, char *o) { if (car < OWN) return lbl_1_data_28060[car].name; fn_1_14FEAC(parts >> 10, (parts >> 5 & 31) + 25, (parts & 31) + 50, o, 0); return o; }
 static s32 chosen(void) { return newCar >= 0 || newCourse >= 0 || newPaint >= 0; }
+/* ---------- music ---------- */
+/* `tune`: 0 the track's own, 1 off, then SONG, then the pilots' themes in the order of the machines. Off plays everything as always, but silent:
+   the game keeps a volume for each song. So the disc is read as in the original, and the song goes on where it is when it is turned on again. */
+static const struct { u8 id; char name[19]; } SONG[] = {{25, "Mute City"}, {4, "Casino Palace"}, {41, "Sand Ocean"}, {20, "Lightning"}, {50, "Aeropolis"}, {27, "Big Blue"}, {33, "Port Town"}, {13, "Green Plant"}, {11, "Fire Field"}, {9, "Cosmo Terminal"}, {35, "Phantom Road"}, {22, "Outer Space"},
+    {26, ""}, {5, ""}, {42, ""}, {21, ""}, {51, ""}, {28, ""}, {34, ""}, {14, ""}, {12, ""}, {10, ""}, {36, ""}, {23, ""}, /* the same tracks, final lap */
+    {44, "Mute City Classic"}, {43, "Big Blue Classic"}, {37, "Red Canyon"}, {2, "Big Blue Story"}, {47, "Story 7"}, {48, "Story 9"}, {49, "Story Ending"},
+    {1, "Opening"}, {45, "Main Menu"}, {46, "Story Menu"}, {8, "Customize"}, {15, "Garage"}, {32, "Pilot Profiles"}, {38, "Replay"}, {16, "Goal"}, {53, "Winning Run"}, {18, "Interview"}, {55, "Options"}, {40, "Credits"}};
+enum { LASTS = 12, SONGS = N(SONG), PILOTS = 2 + SONGS, TUNES = PILOTS + 41, SONGIDS = 97, RETIRED = 0x27 }; static const u8 GROUP[] = {0, 1, 2, 2 + LASTS, 2 + 2 * LASTS, 2 + 2 * LASTS + 7, PILOTS};
+s32 tune, playing /* 0: what the game chose */, silent; static s32 tuneSeen, tuneWait, tuneOff; static s16 loud[SONGIDS];
+static void silence(s32 on) { s32 i; if (on == silent) return; for (i = 0; i < SONGIDS; i++) { if (on) loud[i] = lbl_1_data_2D93C[i]; lbl_1_data_2D93C[i] = on ? -999 : loud[i]; } silent = on; }
+static void musicStart(u8 course_) { /* the race begins */
+    playing = practice() && tune > 1 ? tune : 0; if (!playing || !lbl_1_bss_6EAD0) { fn_1_A1DCC(course_); return; }
+    sound_bgm_play(lbl_1_bss_6EAD0->bgm, playing < PILOTS ? SONG[playing - 2].id : lbl_1_rodata_42FC[playing - PILOTS]);
+}
+static void musicLast(void) { if (playing && practice()) lbl_1_bss_6F1E0 = 0; else fn_1_A24CC(); } /* the final lap: a chosen song goes on */
+static void musicStep(void) { /* every frame, the menu and standstill too */
+    void *a, *b; s32 c = lbl_1_bss_3C30[6], last;
+    if (!practice()) { silence(0); return; }
+    if (tune != tuneSeen) { tuneSeen = tune; tuneWait = 16; } /* do not start every song that is passed in the list */
+    if (tuneWait && --tuneWait) return;
+    silence(tune == 1);
+    if (lbl_1_bss_3C2A != 0x28 && lbl_1_bss_3C2A != 0x29 || lbl_1_bss_50E8 != -1 || lbl_1_bss_53F4 != -1 || !lbl_1_bss_6EAD0) return;
+    a = lbl_1_bss_6EAD0->bgm; b = lbl_1_bss_6EAD0->voice; if (!a || !b) return;
+    if (silent != tuneOff) { tuneOff = silent; ADXT_SetOutVol(a, lbl_1_data_2D93C[25]); ADXT_SetOutVol(b, lbl_1_data_2D93C[25]); }
+    if (tune != 1 && tune != playing || lbl_1_bss_6EAC4 == RETIRED || ADXT_GetStat(a) == 5) { /* another song, a state loaded after a crash, a song that does not repeat */
+        if (ADXT_GetStat(b) == 3 && !ADXT_GetStatPause(b)) ADXT_Stop(b); /* the final lap's song is on */
+        musicStart(c);
+    }
+    last = c < 46 ? lbl_1_rodata_43B4[c * 4] : 0xFF;
+    if (!playing && last != 0xFF && lbl_1_bss_6F1E1 && ADXT_GetStat(a) == 3 && !ADXT_GetStat(b)) { sound_bgm_play(b, last); ADXT_Pause(b, 1); } /* a crash took the final lap's song away */
+}
+static const char *tuneName(char *o) { s32 i = tune - 2; if (!tune) return "Track's Own"; if (tune == 1) return "Off"; if (tune >= PILOTS) return lbl_1_data_212A8[tune - PILOTS]; if (i < LASTS || i >= 2 * LASTS) return SONG[i].name; put(put(o, SONG[i - LASTS].name), " Final Lap"); return o; }
+static void tuneMove(s32 step, s32 big) { s32 i; if (big > 0) { for (i = 0; i < N(GROUP) && GROUP[i] <= tune; i++); tune = i < N(GROUP) ? GROUP[i] : 0; } else if (big < 0) { for (i = N(GROUP) - 1; i >= 0 && GROUP[i] >= tune; i--); tune = i < 0 ? PILOTS : GROUP[i]; } else tune = step ? (tune + step + TUNES) % TUNES : !tune; }
+static s32 toCar, toCourse, toPaint, seeded; static u32 toSeed;
+extern s32 __OSCurrHeap; static void point(const f32 *p, u32 c), sceneTo(s32 to), anew(void); static f32 deep(const f32 *m, const f32 *p);
+#include "ghost.c"
 static s32 settings(s32 port) { /* one frame of the menu; 1: back, 2: on with the race, 3: on with a new race, 4: on with the favorite `pend` */
-    static const char *const NAME[] = {"Open This Menu First", "Countdown", "Speed After Load", "Game Speed", "Unlock Everything", "Track", "Machine", "Energy", "Energy After Load", "Boost From Lap 1", "Infinite Boost", "Boost Trainer", "Trainer Lead Time", "Screen Display", "Favorite Saves", "Auto Rewind", "Solid Objects", "Hitbox: Rails", "Machine Color", "Hitbox: Scenery", "Layout"};
+    static const char *const NAME[] = {"Open This Menu First", "Countdown", "Speed After Load", "Game Speed", "Unlock Everything", "Track", "Machine", "Energy", "Energy After Load", "Boost From Lap 1", "Infinite Boost", "Boost Trainer", "Trainer Lead Time", "Screen Display", "Favorite Saves", "Auto Rewind", "Solid Objects", "Hitbox: Rails", "Machine Color", "Hitbox: Scenery", "Music", "Ghost", "Ghost Trail", "Layout"};
     static const char CHOOSE[] = "Choose, then A starts a new race with it.";
     static const char *const HELP[] = {"Start opens this menu instead of the pause menu.", "Time to get ready before the race goes on.", "The machine goes on at this speed after loading.",
-        "Slow motion for the whole race.", "Your memory card data stays as it is.", CHOOSE, CHOOSE, "What the machine has now.", "The machine goes on with this much after loading.", "You can boost from the start of the race.", "Boosting uses no energy.", "Shows how early or late you let go of A and boost.", "How much of the boost the meter shows before its end.", "Show, hide, move or resize what is on the screen.", "Keeps states until the power is off, for every track.", "Saves by itself every 5 seconds. C stick left loads it.", "Red lines: things off the road that you can hit.", "Green frame: its corners touch the road and rails.", CHOOSE, "Yellow ball: hits solid objects.", "Puts everything back to one of two layouts.", "The C stick moves it. Left and right: size, or hidden."};
+        "Slow motion for the whole race.", "Your memory card data stays as it is.", CHOOSE, CHOOSE, "What the machine has now.", "The machine goes on with this much after loading.", "You can boost from the start of the race.", "Boosting uses no energy.", "Shows how early or late you let go of A and boost.", "How much of the boost the meter shows before its end.", "Show, hide, move or resize what is on the screen.", "Keeps states until the power is off, for every track.", "Saves by itself every 5 seconds. C stick left loads it.", "Red lines: things off the road that you can hit.", "Green frame: its corners touch the road and rails.", CHOOSE, "Yellow ball: hits solid objects.", "The song of the race. L and R: next group.", "Race a ghost or replay from the memory card.", "The ghost leaves its line on the road.", "Puts everything back to one of two layouts.", "The C stick moves it. Left and right: size, or hidden."};
     static const Color YELLOW = {255, 242, 0, 0};
     Pad *p = &lbl_1_bss_9F8[port]; u32 r = p->repeat.buttons | p->repeat.analog & 15, b = p->pressed.buttons; s32 step = (r & RIGHT ? 1 : 0) - (r & LEFT ? 1 : 0), big = (r & B_R ? 1 : 0) - (r & B_L ? 1 : 0), i, k, rows = rowsOf(), top, car = carNow(), paint = paintNow(), at = lbl_1_bss_3C30[6]; char s[60], *o; f32 *e = energy();
     if (moving) { if (mover(p, port)) moving = byStick = 0; return 0; }
+    if (page == 3) return ghostPage(r, b);
     if (r & (UP | DOWN)) { line = (line + (r & UP ? rows - 1 : 1)) % rows; sound_se_play_always(MOVE); }
     item = k = rowItem(line);
     if (k >= PIECES && k < KEEP && cStick(port, &i, &top)) { moving = k - PIECES + 1; byStick = 40; if (!part[k - PIECES].size) part[k - PIECES].size = 100; return 0; }
@@ -407,6 +446,9 @@ static s32 settings(s32 port) { /* one frame of the menu; 1: back, 2: on with th
         else if (k == LAYOUT) layoutSet(!layout);
         else if (k == REWIND) { rewinds = !rewinds; if (!rewinds) { jobDrop(); rew[0] = rew[1] = rew[2] = 0; } }
         else if (k == SOLIDS || k == HITBOX || k == BALL) { s32 *z = k == SOLIDS ? &solids : k == HITBOX ? &hitbox : &ball; *z = a ? *z ? 0 : 100 : within(*z + step * 10 + big * 50, 0, 100); }
+        else if (k == MUSIC) tuneMove(step, big);
+        else if (k == TRAIL) trail = (trail + (step + big < 0 ? 2 : 1)) % 3;
+        else if (k == GHOSTS) { if (a) { page = 3; backTo = line; line = trouble = 0; filesLook(); sound_se_play_always(OK); return 0; } quiet_ = 1; }
         else if (k == FAVORITES) { if (a) { page = 2; backTo = line; line = removing = 0; b = 0; } else quiet_ = 1; }
         else if (k >= FAV) { if (a) { sound_se_play_always(OK); pend = fav[k - FAV]; pendFor = 0; return 4; } quiet_ = 1; }
         else if (k >= KEEP) { i = favorites(); quiet_ = 1; if (a && slot[k - KEEP] && !kept(slot[k - KEEP]) && i < FAVS) { fav[i] = slot[k - KEEP]; sound_se_play_always(OK); } }
@@ -446,6 +488,9 @@ static s32 settings(s32 port) { /* one frame of the menu; 1: back, 2: on with th
         else if (q == DISPLAY) put(o, ">");
         else if (q == REWIND) put(o, rewinds ? "On" : "Off");
         else if (q == SOLIDS || q == HITBOX || q == BALL) { v = q == SOLIDS ? solids : q == HITBOX ? hitbox : ball; if (v) put(number(o, v), " %"); else put(o, "Off"); }
+        else if (q == MUSIC) { const char *w = tuneName(s); if (w != s) put(o, w); }
+        else if (q == TRAIL) put(o, trail ? trail == 1 ? "Behind It" : "Whole Line" : "Off");
+        else if (q == GHOSTS) { if (ghost) { const Blob *z = &blob[ghost - 1]; char s3[50]; const char *w = ghostCar(z->car, z->parts, s3); put(put(o, w), "  >"); } else put(o, "None  >"); }
         else if (q == FAVORITES) { v = favorites(); o = v ? number(o, v) : put(o, "None"); put(o, "  >"); }
         else if (q == MACHINE) { const char *w; v = newCar < 0 ? car : newCar; w = carName(v < 0 ? GARAGE : v, v < OWN ? partsNow() : MIXED[v - OWN], s); if (w != s) put(o, w); }
         else if (q == COLOR) { v = newPaint < 0 ? paint : newPaint; if (newCar < 0 ? lbl_1_bss_2625C[0] < OWN : newCar < OWN) put(number(put(o, "Color "), v + 1), ""); else put(o, v < 0 ? "My Own" : PAINT[v].name); }
@@ -454,7 +499,7 @@ static s32 settings(s32 port) { /* one frame of the menu; 1: back, 2: on with th
     }
     depth = 0.0006f; text(WX, WY + 14, &WHITE, 1.0f, 9, "F-ZERO GX"); text(WX, WY + 34, &WHITE, 1.0f, 9, page == 2 ? "[ FAVORITES ]" : page ? "[ DISPLAY ]" : "[ PRACTICE ]"); depth = 0.02f;
     if (k >= FAV) { const Blob *z = &blob[fav[k - FAV] - 1]; put(number(put(put(number(s, z->kmh), " km/h   "), "Energy "), z->energy), " %"); }
-    words2(WX, WY + 326, &CYAN, 0.6f, 9, (k == TRACK || k == MACHINE || k == COLOR) && chosen() ? "A starts a new race with your choice." : k >= FAV ? (removing ? "Press X again to remove it." : s) : k >= KEEP ? "Keeps this state in the list below." : HELP[k < PIECES ? k : PIECES]);
+    words2(WX, WY + 326, &CYAN, 0.6f, 9, (k == TRACK || k == MACHINE || k == COLOR) && chosen() ? "A starts a new race with your choice." : k >= FAV ? (removing ? "Press X again to remove it." : s) : k >= KEEP ? "Keeps this state in the list below." : k == GHOSTS && ghost ? ghostText(s) : HELP[k < PIECES ? k : PIECES]);
     if (top) words2(WX + 224, WY + 72, &GOLD, 0.55f, 9, "+"); if (top + SHOWN < rows) words2(WX + 224, WY + 302, &GOLD, 0.55f, 9, "+");
     { static const char *const KEY[][8] = {{"< >", "Change", "L  R", "Big Steps", "B", "Back", "Start", "Race"}, {"< >", "Size", "A  C", "Move", "B", "Back", "Start", "Race"}, {"A", "Load", "X", "Remove", "B", "Back", "Start", "Race"}}; static const s16 AT[][8] = {{-196, -158, -82, -44, 48, 66, 118, 164}, {-196, -158, -86, -48, 28, 46, 118, 164}, {-196, -176, -96, -76, 28, 46, 118, 164}};
       keys(WY + 354, KEY[page], AT[page], 8); }
@@ -465,22 +510,21 @@ static s32 settings(s32 port) { /* one frame of the menu; 1: back, 2: on with th
 }
 /* A new race with another machine or on another course: the scene is left the way "Select Course" of the pause menu leaves it, but for itself,
    and before it begins again the race is set up as the selection screens do it for Practice. */
-static s32 toCar, toCourse, toPaint, seeded; static u32 toSeed;
 static void anew(void) {
     if (lbl_1_bss_25BA0 || lbl_1_bss_53F4 != -1) return;
     toCar = newCar; toPaint = newPaint; toCourse = newCourse < 0 ? lbl_1_bss_3C30[6] : newCourse; again = 1; anews++;
     lbl_1_bss_53F4 = GAME; fn_1_4A00(0, 30, lbl_1_bss_5100); lbl_1_bss_6EAB4 |= 0x2C; lbl_1_bss_25BA0 = 1; fn_1_8DBA4(0);
 }
-static s32 here(const Blob *b) { return b->course == lbl_1_bss_3C30[6] && b->car == (u8)lbl_1_bss_2625C[0] && b->racers == lbl_1_bss_3C30[9] && (b->racers < 2 || b->seed == raceSeed) && b->mark == sumOf(lbl_1_bss_5480, sizeof(MachineRecord)); }
+static s32 here(const Blob *b) { return b->course == lbl_1_bss_3C30[6] && b->ghost == racing && b->car == (u8)lbl_1_bss_2625C[0] && b->racers == lbl_1_bss_3C30[9] && (b->racers < 2 || b->seed == raceSeed) && b->mark == sumOf(lbl_1_bss_5480, sizeof(MachineRecord)); }
 static void favoriteRace(void) { /* a favorite of another race: that race begins anew first, with the same machine, rivals and rules */
     const Blob *b = &blob[pend - 1]; State *s; const u8 *r; if (here(b)) return;
     u32 most, n = sizeof(State) + 0xC000; u8 *end;
     jobEnd(); end = largest(&most); if (most < n + 128 || lbl_1_bss_25BA0 || lbl_1_bss_53F4 != -1) { pend = 0; return; }
     if (n > b->size) n = b->size;
     s = (State *)((u32)(end - n - 64) & ~31); carry(1, s, b->at, n); /* only its beginning, to any free place */
-    r = unpack(&s->part[0], s->data); unpack(&s->part[1], r); newCar = newPaint = -1; newCourse = b->course; anew(); toSeed = b->seed; seeded = 1;
+    r = unpack(&s->part[0], s->data); unpack(&s->part[1], r); newCar = newPaint = -1; newCourse = b->course; ghost = b->ghost; anew(); toSeed = b->seed; seeded = 1;
 }
-static void leave(s32 go) { if (go == 3) anew(); else if (go == 4) favoriteRace(); }
+static void leave(s32 go) { if (go == 5) { newCar = newPaint = -1; newCourse = ghost ? blob[ghost - 1].course : -1; } if (go == 3 || go == 5) anew(); else if (go == 4) favoriteRace(); else if (go == 6) learnGo(); }
 static void *recordKeep(void *to, int v, u32 n) { return again && to == lbl_1_bss_5480 ? to : fn_80008BEC(to, v, n); } /* the game forgets the machine when a race is left */
 static void setUp(void) {
     Choice *c = &lbl_1_bss_8B3A0; Entrant e = lbl_1_bss_5480[0].e; s32 free = !c->laps;
@@ -501,7 +545,7 @@ static void setUp(void) {
     }
     e.level = c->level[0];
     fn_1_3EF8C(free ? 3 : 6); if (free) fn_1_3FCB0(0x4000010);
-    fn_1_3FCD4(0x20000); if (c->restore == 1) fn_1_3FCB0(0x8000); else fn_1_3FCD4(0x8000);
+    fn_1_3FCD4(0x820000); if (c->restore == 1) fn_1_3FCB0(0x8000); else fn_1_3FCD4(0x8000);
     fn_1_3ED8C(0, c->laps, 1, toCourse, 1, c->rivals + c->players, 0); fn_1_3EC88(1, &e);
 }
 
@@ -562,7 +606,7 @@ static void run(s32 port) { /* one frame of the race as the game does it, or in 
     late = 0; held = 0; ran++;
     if (quiet) { lbl_1_bss_A88[port].requests &= ~0x20; lbl_1_bss_CC0[port] &= ~0x20; } /* the press that ended the pause is no spin attack */
     if (open == PRACTICE_ITEM && !lbl_1_bss_25BF4 && practice() && lbl_1_bss_9F8[lbl_1_bss_3C20].pressed.buttons & B_A) { sound_se_play_always(OK); settingsOpen(1); lbl_1_bss_25C44 = 0; lbl_1_bss_26B50 = 1; return; }
-    if (open == -1 && !(FLAGS & 2)) { rewindStep(); if (keep) { keep--; speedSet(); } } boostRules(); fn_1_36B10(); if (open == -1 && practice()) trainStep();
+    if (open == -1 && !(FLAGS & 2)) { rewindStep(); if (keep) { keep--; speedSet(); } } boostRules(); fn_1_36B10(); ghostStep(); if (open == -1 && practice()) trainStep();
     if (open == -1 && lbl_1_bss_5104 != -1) { /* the pause menu has just opened */
         hush = 0;
         if (practice() && FLAGS & 2 && lbl_1_bss_25BEA == 0) {
@@ -584,7 +628,8 @@ static void raceUpdate(void) {
     s32 scene = *(s16 *)lbl_1_bss_960_, phase = lbl_1_bss_3C2A, port = fn_1_86678(0) & 0xFF, hold, press, i, go = 0;
     if (port < 4) lastPort = port; else port = lastPort; /* past the goal the machine drives itself */
     hold = port >= 0 && spin(port); press = hold && !before; before = hold; if (!hold) quiet = 0;
-    shown = 0; ticksBack();
+    shown = 0; ticksBack(); musicStep();
+    if (learn && watching()) { learnUpdate(); return; }
     if (marked && watching()) { text(612, 452, &WHITE, 0.45f, 10, "SAVE STATES USED"); }
     if (course != lbl_1_bss_3C30[6]) { course = lbl_1_bss_3C30[6]; statesDrop(); }
     if (panel == 1) { /* over the pause menu */
@@ -642,7 +687,7 @@ enum { FACES = 4096, LOOKS = 60000 };
 typedef struct { u32 flags; f32 mid[3], radius; s32 threes, fours; u8 *three, *four; } Shape;
 typedef struct { u32 flags, pad; struct { u32 pad[3]; Shape *shape; } *ref; f32 at[3]; s16 rx, ry, rz, pad2; f32 scale[3]; u32 pad3[4]; f32 *mtx; } Thing;
 typedef struct { u8 pad[0x24]; u8 *three; s16 **threes[14]; f32 x, z, sx, sz; s32 nx, nz; u8 *four; s16 **fours[14]; } Walls;
-static u8 face[FACES]; s32 walls3, walls4, seekThing, seekFace, seekBase; static Shape wall;
+static u8 *face /* FACES of them */; s32 walls3, walls4, seekThing, seekFace, seekBase; static Shape wall;
 #define COURSE(at, type) (*(type *)(lbl_1_bss_3BE0 + (at)))
 static const f32 *faceAt(const Shape *q, s32 i) { return (const f32 *)(i < q->threes ? q->three + i * 0x58 : q->four + (i - q->threes) * 0x70); }
 static void wallsOf(s16 **list, s32 cells, u8 *to, s32 most, s32 *count, u32 bits) {
@@ -736,18 +781,18 @@ static void outlines(void) {
 }
 static void frameDraw(void) {
     if (!shown) {
-        fn_1_37AA8(); outlines();
+        fn_1_37AA8(); trailDraw(); outlines();
         if (hush) { ticksKeep(); for (s32 i = 0; i < 3; i++) clock[i]++; lbl_1_bss_26B50 = 1; } /* the next frame stands still: the pads keep what they have for the one after */
         return;
     }
-    lbl_1_bss_26B50 = 1; fn_1_37AA8(); outlines(); lbl_1_bss_26B50 = hush; /* 0: the pads are read afresh for the next frame */
+    lbl_1_bss_26B50 = 1; fn_1_37AA8(); trailDraw(); outlines(); lbl_1_bss_26B50 = hush; /* 0: the pads are read afresh for the next frame */
     if (frozen && !panel) { if (wait) bar(); else shapes(); }
 }
 static s32 ours; static void boxes(void);
 static void raceDraw(void) { frameDraw(); if (ours) boxes(); ours = 0; }
 /* The starting signal's screens show a film. The game drops it from memory when the countdown is over, which would make states from the
    start useless later, so build.py takes that call out and the film goes when the race is left. */
-static void raceExit(void) { if (lbl_1_bss_53F4 != GAME) again = 0; filmDrop(); statesDrop(); exits++; fn_1_37E98(); }
+static void raceExit(void) { if (lbl_1_bss_53F4 != GAME) again = 0; silence(0); filmDrop(); statesDrop(); exits++; fn_1_37E98(); racing = 0; learnExit(); }
 static void phaseExit(void) { /* from a race back to its start, or on to the next course: the states of this course are of no use on the next */
     s32 to = lbl_1_bss_50E8;
     if (to >= 0x24 && to <= 0x28) {
@@ -756,7 +801,7 @@ static void phaseExit(void) { /* from a race back to its start, or on to the nex
     }
     lastTo = to; phaseOut[lbl_1_bss_3C2A - 0x28]();
 }
-static void raceInit(void) { inits++; trainClear(); dirty = marked && watching(); lastPort = -1; statesDrop(); rewoundAt = keep = 0; frozen = before = shown = panel = wait = held = hush = quiet = credit = late = 0; course = -1; if (again) setUp(); else pend = 0; if (again && seeded) lbl_801A63C0 = toSeed; again = seeded = 0; raceSeed = lbl_801A63C0; fn_1_36330(); }
+static void raceInit(void) { inits++; trainClear(); dirty = marked && watching(); lastPort = -1; statesDrop(); rewoundAt = keep = 0; frozen = before = shown = panel = wait = held = hush = quiet = credit = late = 0; course = -1; learnInit(); if (again) setUp(); else pend = 0; if (again && seeded) lbl_801A63C0 = toSeed; again = seeded = 0; raceSeed = lbl_801A63C0; fn_1_36330(); }
 
 static void goalRecords(u32 player) { /* the goal of Time Attack: after a load the run beats nothing, so ranking, best lap, top speed and prizes stay as they are */
     u8 *s = lbl_1_bss_3C30, *res = s + 0xD4; u32 *time = (u32 *)(res + 0x24) + player, *lap = (u32 *)(res + 0x38) + player; u16 *speed = (u16 *)(res + 0x18) + player;
@@ -958,7 +1003,11 @@ void _prolog(void) {
     { static void *const OWN[][2] = {{fn_1_CADC4, speedDraw}, {fn_1_C8DC0, energyDraw}, {fn_1_CC280, lapDraw}, {fn_1_CBC24, timeDraw}, {fn_1_CB424, lapTimeDraw}, {fn_1_CB028, lapTimesDraw}, {fn_1_CAB38, starsDraw}, {fn_1_CA2A4, placeDraw}};
       for (i = 0; i < N(OWN); i++) turn(fn_1_C72D4, 86, OWN[i][0], OWN[i][1]); DCStoreRange(fn_1_C72D4, 0x158); ICInvalidateRange(fn_1_C72D4, 0x158); }
     { u8 *loop = (u8 *)fn_1_634 - 0x200; turn(loop, 128, fn_1_79654, mapDraw); DCStoreRange(loop, 0x200); ICInvalidateRange(loop, 0x200); } /* the main loop */
+    turn(fn_1_395CC, 421, fn_1_A1DCC, musicStart); DCStoreRange(fn_1_395CC, 0x694); ICInvalidateRange(fn_1_395CC, 0x694); turn(fn_1_A0978, 75, fn_1_A24CC, musicLast); DCStoreRange(fn_1_A0978, 0x12C); ICInvalidateRange(fn_1_A0978, 0x12C);
     lbl_1_bss_3DFF4 = ROOM - 1; lbl_1_data_5ED0[PRACTICE_ITEM] = "Practice Settings"; unlockSet(1); layoutSet(0);
+    turn(fn_1_36330, 473, fn_1_E9770, ghostStart); DCStoreRange(fn_1_36330, 0x764); ICInvalidateRange(fn_1_36330, 0x764); turn(fn_1_E9770, 270, fn_1_4630, ghostRoom); DCStoreRange(fn_1_E9770, 0x438); ICInvalidateRange(fn_1_E9770, 0x438);
+    { static u32 w; jump(fn_1_EB080, ghostMode, &w); }
+    { const Module *m = *(const Module **)0x800030C8; u8 *free_; while (m->id != 77) m = m->next; free_ = *(u8 **)((u8 *)m + 0x24); file = (File *)free_; face = free_ + FILES * sizeof(File); } /* the list of this module's links is of no use any more: 29 KB */
     OSReport("GX PRACTICE %d\n", turned);
 }
 void _epilog(void) {}

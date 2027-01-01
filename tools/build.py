@@ -57,11 +57,11 @@ def link(obj,out,modid):
     struct.pack_into('>12I',f,0,modid,0,0,7,0x4c,0,0,3,bss,tab[0][1],imp,24);f[0x30:0x34]=bytes((1,1,1,0));struct.pack_into('>5I',f,0x34,*e,32,32);struct.pack_into('>I',f,0x48,fix)
     for i,x in enumerate(sec):struct.pack_into('>II',f,0x4c+8*i,*x)
     open(out,'wb').write(f)
-    if len(f)+bss+64>0x16000:raise SystemExit('the module is too big for the 88 KB the loader takes: %d + %d'%(len(f),bss))
+    if len(f)+bss+64>0x1A000:raise SystemExit('the module is too big for the 104 KB the loader takes: %d + %d'%(len(f),bss))
     print(os.path.basename(out),len(f),'bytes, working memory',bss)
 CALL=0x3A0  # STUB: a function nothing calls (0xA0 bytes), and the last call before the main loop
 def race(out):
-    """main.rel with the loader of fz.practice.rel in it, packed as the disc has it. The loader takes 88 KB off the top of the memory before the game shares it out, so nothing else moves."""
+    """main.rel with the loader of fz.practice.rel in it, packed as the disc has it. The loader takes 104 KB off the top of the memory before the game shares it out, so nothing else moves."""
     from rel import Rel
     from disc import crypt,unlz
     M={n:a for a,n in syms(C+'main_rel/symbols.txt')['.text']};D={n:a for l in syms(C+'symbols.txt').values() for a,n in l}
@@ -78,7 +78,7 @@ def race(out):
     if w(STUB+0x9C)!=0x4E800020:raise SystemExit('the free place is not free')
     name=b'fz.practice.rel\0';c=[0x7C0802A6,0x9421FFF0,0x90010014,0x93E1000C,0x93C10008,('bl',PRINT),
        0x3FE00000|HEAP>>16,0x63FF0000|HEAP&0xffff,                       # r31 = OSSetCurrentHeap
-       0x808D0000|ARENA,0x3C64FFFF,0x3863A000,0x906D0000|ARENA, # __OSArenaHi 0x16000 lower
+       0x808D0000|ARENA,0x3C64FFFE,0x38636000,0x906D0000|ARENA, # __OSArenaHi 0x1A000 lower
        0x399F0000|NEW,0x7D8903A6,0x4E800421,            # OSCreateHeap(new top, old top)
        0x7FE903A6,0x4E800421,0x7C7E1B78,            # work in it, remember the heap before
        0x429F0005,0x7C6802A6,('name',3),('obj',4),('bl',UNPACK),0x7FC3F378,0x7FE903A6,0x4E800421,

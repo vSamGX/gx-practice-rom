@@ -40,6 +40,9 @@ void fn_1_F7BE4(void), fn_1_F809C(void), fn_1_F89E4(void), fn_1_F8CF0(void), fn_
 void fn_1_C6F8C(void), fn_1_C8294(const void *, u32, s32), fn_1_79654(void), *fn_1_634(void);
 void fn_1_C72D4(void), fn_1_C8DC0(s32), fn_1_CADC4(s32), fn_1_CC280(s32, s32, s32, s32), fn_1_CBC24(s32, s32, s32, s32, s32), fn_1_CB424(s32, s32, s32), fn_1_CB028(s32, s32), fn_1_CAB38(s32, s32, s32);
 typedef struct { u8 active, a[7]; Packet p; u32 b[8]; } Sprite; extern Sprite lbl_1_bss_4C688[64]; extern Packet *lbl_1_data_1C504; extern u16 lbl_1_bss_646D2; /* what is drawn flat this frame */
+/* music: two streams, `bgm` and the one the final lap's song waits in */
+extern struct { void *bgm, *voice; } *lbl_1_bss_6EAD0; extern u8 lbl_1_bss_6EAC4, lbl_1_bss_6F1E0, lbl_1_bss_6F1E1; extern s16 lbl_1_data_2D93C[98]; extern const u8 lbl_1_rodata_42FC[42], lbl_1_rodata_43B4[184]; extern char *lbl_1_data_212A8[45];
+void sound_bgm_play(void *, u8), fn_1_A1DCC(u8), fn_1_A24CC(void), fn_1_395CC(void), fn_1_A0978(void), ADXT_SetOutVol(void *, s32), ADXT_Stop(void *), ADXT_Pause(void *, s32); s32 ADXT_GetStat(void *), ADXT_GetStatPause(void *);
 /* which machine and course a race has, and starting one anew */
 typedef struct { u8 a, car, color, emblems, b, c; char name[5]; u8 level; } Entrant;
 typedef struct { u8 id, a[3]; u32 color; } CarPart; typedef struct { u32 flags; Entrant e; u8 rest[0x81A4 - 16]; CarPart part[3]; u8 z[4]; } MachineRecord; /* parts: body, cockpit, booster */ char *fn_1_14FEAC(s16 body, s16 cockpit, s16 booster, char *name, s16 language); u32 fn_1_151BE8(s16 part, s16 column); extern MachineRecord lbl_1_bss_5480[4];
@@ -60,3 +63,40 @@ extern volatile u8 lbl_801A6CB4; /* 1: the chip has drawn the picture given to i
 #define FIFO (*(volatile union { f32 f; u32 w; } *)0xCC008000)
 extern u8 *lbl_801A6D00; void GXBegin(s32 kind, s32 format, u16 points), GXSetLineWidth(u8 width, s32 offsets), GXLoadPosMtxImm(const f32 *, u32), fn_80074918(s32 on, s32 test, s32 write);
 void get_perspective(f32 *, f32 *, f32 *, f32 *), set_perspective(f32, f32, f32, f32), lbl_8006DAEC(void), lbl_8006DB30(void), lbl_8006DBAC(const f32 *), lbl_8006D7DC(const f32 *), lbl_8006E13C(const f32 *), mathutil_mtxA_rotate_x(s16), mathutil_mtxA_rotate_y(s16), mathutil_mtxA_rotate_z(s16); u32 fn_1_9D260(void);
+/* ghosts: their tables (five ghosts each: times, places, turns), how far they are, what the game notes of the player's run. All reached from one address, which saves room */
+extern u8 lbl_1_bss_7B180[];
+#define GB(at, type) (*(__typeof__(type) *)(lbl_1_bss_7B180 + 0x##at - 0x7B180))
+#define lbl_1_bss_7C780 GB(7C780, f32 *[5])
+#define lbl_1_bss_7C794 GB(7C794, f32 *[5])
+#define lbl_1_bss_7C7A8 GB(7C7A8, f32 *[5])
+#define lbl_1_bss_7C7BC GB(7C7BC, f32 *[5])
+#define lbl_1_bss_7C8A8 GB(7C8A8, f32 *[5])
+#define lbl_1_bss_7C86C GB(7C86C, f32 *[5])
+#define lbl_1_bss_7C80C GB(7C80C, s8 *[5])
+#define lbl_1_bss_7C820 GB(7C820, u16 *[5])
+#define lbl_1_bss_7C980 GB(7C980, u16 [6])
+#define lbl_1_bss_7C9A4 GB(7C9A4, s32 [5])
+#define lbl_1_bss_7C95C GB(7C95C, s32 [5])
+#define lbl_1_bss_7EA20 GB(7EA20, f32)
+#define lbl_1_bss_7EA24 GB(7EA24, s8)
+#define lbl_1_bss_7C8CE GB(7C8CE, u8)
+#define lbl_1_bss_7C84C GB(7C84C, u8)
+#define lbl_1_bss_7C970 GB(7C970, u8 [16])
+#define lbl_1_bss_7C864 GB(7C864, u8 *)
+#define lbl_1_bss_7C868 GB(7C868, u8 *)
+#define lbl_1_bss_7C950 GB(7C950, s16 [6])
+#define lbl_1_bss_7C8D4 GB(7C8D4, u8)
+#define lbl_1_bss_7C948 GB(7C948, s32)
+#define lbl_1_bss_7B188 GB(7B188, s32)
+#define lbl_1_bss_7C9A0 GB(7C9A0, u32)
+#define lbl_1_bss_7EA2C GB(7EA2C, u32)
+#define lbl_1_bss_7EA30 GB(7EA30, u32)
+#define lbl_1_bss_7EA34 GB(7EA34, u32)
+#define lbl_1_bss_7B184 GB(7B184, u32)
+#define runFrames GB(7B180, u32)
+extern s32 lbl_1_data_3E52C[4]; /* [0] what the ghosts do, [1] what they do next, [3] kept */ void fn_1_E9770(u32, u32, u8 type, u8 course), fn_1_EB080(s32), *fn_1_4630(s32 heap, u32 size, const char *, int);
+u32 fn_1_F453C(const u8 *, u32 *at, s32 bits), fn_1_F17B4(const f32 *); void ghost_pack_bits(u32 *, const u32 *, const u32 *, const u32 *), fn_1_8645C(s32, f32 *), fn_8006F5C4(s16 *, s16 *, s16 *); u8 *fn_1_8627C(s32), fn_1_3F114(void); const u8 *fn_1_3F0D8(u32, f32 *, u8 *);
+/* files on the disc; the replay viewer's file, its way to the next scene, the replay being played ([1] frame, [16] its buttons) */
+s32 fn_1_45730(const char *, void *); void fn_1_458A0(void *, void *, u32, u32), fn_1_45850(void *), fn_1_154708(u32), fn_1_154CC4(s32); extern u8 *lbl_1_bss_8ED90, lbl_1_bss_8EDA0; extern s32 lbl_1_bss_8ED94, lbl_1_data_49AB0, lbl_1_data_49AB4; extern s16 lbl_1_bss_968, lbl_1_bss_96A; extern u32 lbl_1_bss_7EFD8[17]; extern u16 lbl_1_bss_7F01C;
+u32 fn_1_4338(void); void fn_1_435C(u32), fn_1_407C(void), fn_1_4324(u32), debug_print_disable(void), debug_print_enable(void), pad_update_connections(void);
+extern u32 lbl_1_bss_25B88; /* the tasks of the race */
