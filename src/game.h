@@ -42,7 +42,7 @@ void fn_1_C72D4(void), fn_1_C8DC0(s32), fn_1_CADC4(s32), fn_1_CC280(s32, s32, s3
 typedef struct { u8 active, a[7]; Packet p; u32 b[8]; } Sprite; extern Sprite lbl_1_bss_4C688[64]; extern Packet *lbl_1_data_1C504; extern u16 lbl_1_bss_646D2; /* what is drawn flat this frame */
 /* music: two streams, `bgm` and the one the final lap's song waits in */
 extern struct { void *bgm, *voice; } *lbl_1_bss_6EAD0; extern u8 lbl_1_bss_6EAC4, lbl_1_bss_6F1E0, lbl_1_bss_6F1E1; extern s16 lbl_1_data_2D93C[98]; extern const u8 lbl_1_rodata_42FC[42], lbl_1_rodata_43B4[184]; extern char *lbl_1_data_212A8[45];
-void sound_bgm_play(void *, u8), fn_1_A1DCC(u8), fn_1_A24CC(void), fn_1_395CC(void), fn_1_A0978(void), ADXT_SetOutVol(void *, s32), ADXT_Stop(void *), ADXT_Pause(void *, s32); s32 ADXT_GetStat(void *), ADXT_GetStatPause(void *);
+void sound_bgm_play(void *, u8), fn_1_A1DCC(u8), fn_1_A24CC(void), fn_1_395CC(void), fn_1_A0978(void), ADXT_SetOutVol(void *, s32), ADXT_Stop(void *), ADXT_Pause(void *, s32); s32 ADXT_GetStat(void *), ADXT_GetStatPause(void *), ADXT_GetNumSmpl(void *), ADXT_GetSfreq(void *); void ADXT_GetTime(void *, s32 *, s32 *);
 /* which machine and course a race has, and starting one anew */
 typedef struct { u8 a, car, color, emblems, b, c; char name[5]; u8 level; } Entrant;
 typedef struct { u8 id, a[3]; u32 color; } CarPart; typedef struct { u32 flags; Entrant e; u8 rest[0x81A4 - 16]; CarPart part[3]; u8 z[4]; } MachineRecord; /* parts: body, cockpit, booster */ char *fn_1_14FEAC(s16 body, s16 cockpit, s16 booster, char *name, s16 language); u32 fn_1_151BE8(s16 part, s16 column); extern MachineRecord lbl_1_bss_5480[4];

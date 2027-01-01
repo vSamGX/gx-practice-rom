@@ -391,18 +391,32 @@ static s32 paintNow(void) { const MachineRecord *q = lbl_1_bss_5480; s32 i, k; /
 static const char *carName(s32 car, u32 parts, char *o) { if (car < OWN) return lbl_1_data_28060[car].name; fn_1_14FEAC(parts >> 10, (parts >> 5 & 31) + 25, (parts & 31) + 50, o, 0); return o; }
 static s32 chosen(void) { return newCar >= 0 || newCourse >= 0 || newPaint >= 0; }
 /* ---------- music ---------- */
-/* `tune`: 0 the track's own, 1 off, then SONG, then the pilots' themes in the order of the machines. Off plays everything as always, but silent:
+/* `tune`: 0 the track's own, 1 off, 2 all songs shuffled, then SONG, then the pilots' themes in the order of the machines. Off plays everything as always, but silent:
    the game keeps a volume for each song. So the disc is read as in the original, and the song goes on where it is when it is turned on again. */
 static const struct { u8 id; char name[19]; } SONG[] = {{25, "Mute City"}, {4, "Casino Palace"}, {41, "Sand Ocean"}, {20, "Lightning"}, {50, "Aeropolis"}, {27, "Big Blue"}, {33, "Port Town"}, {13, "Green Plant"}, {11, "Fire Field"}, {9, "Cosmo Terminal"}, {35, "Phantom Road"}, {22, "Outer Space"},
     {26, ""}, {5, ""}, {42, ""}, {21, ""}, {51, ""}, {28, ""}, {34, ""}, {14, ""}, {12, ""}, {10, ""}, {36, ""}, {23, ""}, /* the same tracks, final lap */
     {44, "Mute City Classic"}, {43, "Big Blue Classic"}, {37, "Red Canyon"}, {2, "Big Blue Story"}, {47, "Story 7"}, {48, "Story 9"}, {49, "Story Ending"},
     {1, "Opening"}, {45, "Main Menu"}, {46, "Story Menu"}, {8, "Customize"}, {15, "Garage"}, {32, "Pilot Profiles"}, {38, "Replay"}, {16, "Goal"}, {53, "Winning Run"}, {18, "Interview"}, {55, "Options"}, {40, "Credits"}};
-enum { LASTS = 12, SONGS = N(SONG), PILOTS = 2 + SONGS, TUNES = PILOTS + 41, SONGIDS = 97, RETIRED = 0x27 }; static const u8 GROUP[] = {0, 1, 2, 2 + LASTS, 2 + 2 * LASTS, 2 + 2 * LASTS + 7, PILOTS};
+enum { LASTS = 12, SONGS = N(SONG), SHUFFLE = 2, PILOTS = 3 + SONGS, TUNES = PILOTS + 41, SONGIDS = 97, RETIRED = 0x27 }; static const u8 GROUP[] = {0, 1, SHUFFLE, 3, 3 + LASTS, 3 + 2 * LASTS, 3 + 2 * LASTS + 7, PILOTS};
 s32 tune, playing /* 0: what the game chose */, silent; static s32 tuneSeen, tuneWait, tuneOff; static s16 loud[SONGIDS];
 static void silence(s32 on) { s32 i; if (on == silent) return; for (i = 0; i < SONGIDS; i++) { if (on) loud[i] = lbl_1_data_2D93C[i]; lbl_1_data_2D93C[i] = on ? -999 : loud[i]; } silent = on; }
+/* Shuffle: every song once before one comes again, drawn with chance of our own (the game's belongs to the race). A song plays to its end, the short ones
+   for at least a minute, as nearly all repeat for ever; then it fades out within two seconds. */
+s32 song /* the one of the shuffle now, counted like `tune` */, skip, fading; static s32 left; static u32 luck; static u8 bag[TUNES - 3];
+static void songNext(void) {
+    s32 i; if (!left) for (; left < TUNES - 3; left++) bag[left] = left + 3;
+    luck = (luck + OSGetTick()) * 1664525 + 1013904223; i = (luck >> 8) % left; if (bag[i] == song && left > 1) i = (i + 1) % left;
+    song = bag[i]; bag[i] = bag[--left];
+}
+static s32 songOver(void *a) { /* time to go on? */
+    s32 n = 0, per = 1, all, rate; if (fading) return ++fading > 120;
+    ADXT_GetTime(a, &n, &per); all = ADXT_GetNumSmpl(a); rate = ADXT_GetSfreq(a); if (per <= 0 || rate <= 0 || all <= 0) return 0;
+    n /= per; if (n >= 60 && n >= all / rate) fading = 1; return 0;
+}
 static void musicStart(u8 course_) { /* the race begins */
-    playing = practice() && tune > 1 ? tune : 0; if (!playing || !lbl_1_bss_6EAD0) { fn_1_A1DCC(course_); return; }
-    sound_bgm_play(lbl_1_bss_6EAD0->bgm, playing < PILOTS ? SONG[playing - 2].id : lbl_1_rodata_42FC[playing - PILOTS]);
+    playing = practice() && tune > 1 ? tune : 0; skip = fading = 0; if (!playing || !lbl_1_bss_6EAD0) { fn_1_A1DCC(course_); return; }
+    if (playing == SHUFFLE) songNext(); else song = playing;
+    sound_bgm_play(lbl_1_bss_6EAD0->bgm, song < PILOTS ? SONG[song - 3].id : lbl_1_rodata_42FC[song - PILOTS]);
 }
 static void musicLast(void) { if (playing && practice()) lbl_1_bss_6F1E0 = 0; else fn_1_A24CC(); } /* the final lap: a chosen song goes on */
 static void musicStep(void) { /* every frame, the menu and standstill too */
@@ -414,14 +428,17 @@ static void musicStep(void) { /* every frame, the menu and standstill too */
     if (lbl_1_bss_3C2A != 0x28 && lbl_1_bss_3C2A != 0x29 || lbl_1_bss_50E8 != -1 || lbl_1_bss_53F4 != -1 || !lbl_1_bss_6EAD0) return;
     a = lbl_1_bss_6EAD0->bgm; b = lbl_1_bss_6EAD0->voice; if (!a || !b) return;
     if (silent != tuneOff) { tuneOff = silent; ADXT_SetOutVol(a, lbl_1_data_2D93C[25]); ADXT_SetOutVol(b, lbl_1_data_2D93C[25]); }
-    if (tune != 1 && tune != playing || lbl_1_bss_6EAC4 == RETIRED || ADXT_GetStat(a) == 5) { /* another song, a state loaded after a crash, a song that does not repeat */
+    if (tune != SHUFFLE) skip = fading = 0; else if (playing == SHUFFLE && ADXT_GetStat(a) == 3) { if (songOver(a)) skip = 1; if (fading) ADXT_SetOutVol(a, lbl_1_data_2D93C[25] - fading * 5); }
+    if (skip || tune != 1 && tune != playing || lbl_1_bss_6EAC4 == RETIRED || ADXT_GetStat(a) == 5) { /* another song, a state loaded after a crash, a song that does not repeat */
         if (ADXT_GetStat(b) == 3 && !ADXT_GetStatPause(b)) ADXT_Stop(b); /* the final lap's song is on */
         musicStart(c);
     }
     last = c < 46 ? lbl_1_rodata_43B4[c * 4] : 0xFF;
     if (!playing && last != 0xFF && lbl_1_bss_6F1E1 && ADXT_GetStat(a) == 3 && !ADXT_GetStat(b)) { sound_bgm_play(b, last); ADXT_Pause(b, 1); } /* a crash took the final lap's song away */
 }
-static const char *tuneName(char *o) { s32 i = tune - 2; if (!tune) return "Track's Own"; if (tune == 1) return "Off"; if (tune >= PILOTS) return lbl_1_data_212A8[tune - PILOTS]; if (i < LASTS || i >= 2 * LASTS) return SONG[i].name; put(put(o, SONG[i - LASTS].name), " Final Lap"); return o; }
+static void tuneName(char *o) { s32 t = tune, i; if (t < 2) { put(o, t ? "Off" : "Track's Own"); return; }
+    if (t == SHUFFLE) { if (playing != SHUFFLE) { put(o, "Shuffle All"); return; } o = put(o, "Shuffle: "); t = song; }
+    i = t - 3; if (t >= PILOTS) put(o, lbl_1_data_212A8[t - PILOTS]); else if (i < LASTS || i >= 2 * LASTS) put(o, SONG[i].name); else put(put(o, SONG[i - LASTS].name), " Final Lap"); }
 static void tuneMove(s32 step, s32 big) { s32 i; if (big > 0) { for (i = 0; i < N(GROUP) && GROUP[i] <= tune; i++); tune = i < N(GROUP) ? GROUP[i] : 0; } else if (big < 0) { for (i = N(GROUP) - 1; i >= 0 && GROUP[i] >= tune; i--); tune = i < 0 ? PILOTS : GROUP[i]; } else tune = step ? (tune + step + TUNES) % TUNES : !tune; }
 static s32 toCar, toCourse, toPaint, seeded; static u32 toSeed;
 extern s32 __OSCurrHeap; static void point(const f32 *p, u32 c), sceneTo(s32 to), anew(void); static f32 deep(const f32 *m, const f32 *p);
@@ -452,7 +469,7 @@ static s32 settings(s32 port) { /* one frame of the menu; 1: back, 2: on with th
         else if (k == LAYOUT) layoutSet(!layout);
         else if (k == REWIND) { rewinds = !rewinds; if (!rewinds) { jobDrop(); rew[0] = rew[1] = rew[2] = 0; } }
         else if (k == SOLIDS || k == HITBOX || k == BALL) { s32 *z = k == SOLIDS ? &solids : k == HITBOX ? &hitbox : &ball; *z = a ? *z ? 0 : 100 : within(*z + step * 10 + big * 50, 0, 100); }
-        else if (k == MUSIC) tuneMove(step, big);
+        else if (k == MUSIC) { if (a && tune == SHUFFLE) skip = 1; else tuneMove(step, big); }
         else if (k == TRAIL) trail = (trail + (step + big < 0 ? 2 : 1)) % 3;
         else if (k == GHOSTS) { if (a) { page = 3; backTo = line; line = trouble = 0; filesLook(); sound_se_play_always(OK); return 0; } quiet_ = 1; }
         else if (k == FAVORITES) { if (a) { page = 2; backTo = line; line = removing = 0; b = 0; } else quiet_ = 1; }
@@ -494,7 +511,7 @@ static s32 settings(s32 port) { /* one frame of the menu; 1: back, 2: on with th
         else if (q == DISPLAY) put(o, ">");
         else if (q == REWIND) put(o, rewinds ? "On" : "Off");
         else if (q == SOLIDS || q == HITBOX || q == BALL) { v = q == SOLIDS ? solids : q == HITBOX ? hitbox : ball; if (v) put(number(o, v), " %"); else put(o, "Off"); }
-        else if (q == MUSIC) { const char *w = tuneName(s); if (w != s) put(o, w); }
+        else if (q == MUSIC) tuneName(s);
         else if (q == TRAIL) put(o, trail ? trail == 1 ? "Behind It" : "Whole Line" : "Off");
         else if (q == GHOSTS) { if (ghost) { const Blob *z = &blob[ghost - 1]; char s3[50]; const char *w = ghostCar(z->car, z->parts, s3); put(put(o, w), "  >"); } else put(o, "None  >"); }
         else if (q == FAVORITES) { v = favorites(); o = v ? number(o, v) : put(o, "None"); put(o, "  >"); }
@@ -505,7 +522,7 @@ static s32 settings(s32 port) { /* one frame of the menu; 1: back, 2: on with th
     }
     depth = 0.0006f; text(WX, WY + 14, &WHITE, 1.0f, 9, "F-ZERO GX"); text(WX, WY + 34, &WHITE, 1.0f, 9, page == 2 ? "[ FAVORITES ]" : page ? "[ DISPLAY ]" : "[ PRACTICE ]"); depth = 0.02f;
     if (k >= FAV) { const Blob *z = &blob[fav[k - FAV] - 1]; put(number(put(put(number(s, z->kmh), " km/h   "), "Energy "), z->energy), " %"); }
-    words2(WX, WY + 326, &CYAN, 0.6f, 9, (k == TRACK || k == MACHINE || k == COLOR) && chosen() ? "A starts a new race with your choice." : k >= FAV ? (removing ? "Press X again to remove it." : s) : k >= KEEP ? "Keeps this state in the list below." : k == GHOSTS && ghost ? ghostText(s) : HELP[k < PIECES ? k : PIECES]);
+    words2(WX, WY + 326, &CYAN, 0.6f, 9, (k == TRACK || k == MACHINE || k == COLOR) && chosen() ? "A starts a new race with your choice." : k >= FAV ? (removing ? "Press X again to remove it." : s) : k == MUSIC && tune == SHUFFLE ? "All songs in random order. A: next song." : k >= KEEP ? "Keeps this state in the list below." : k == GHOSTS && ghost ? ghostText(s) : HELP[k < PIECES ? k : PIECES]);
     if (top) words2(WX + 224, WY + 72, &GOLD, 0.55f, 9, "+"); if (top + SHOWN < rows) words2(WX + 224, WY + 302, &GOLD, 0.55f, 9, "+");
     { static const char *const KEY[][8] = {{"< >", "Change", "L  R", "Big Steps", "B", "Back", "Start", "Race"}, {"< >", "Size", "A  C", "Move", "B", "Back", "Start", "Race"}, {"A", "Load", "X", "Remove", "B", "Back", "Start", "Race"}}; static const s16 AT[][8] = {{-196, -158, -82, -44, 48, 66, 118, 164}, {-196, -158, -86, -48, 28, 46, 118, 164}, {-196, -176, -96, -76, 28, 46, 118, 164}};
       keys(WY + 354, KEY[page], AT[page], viewing() ? 6 : 8); }
