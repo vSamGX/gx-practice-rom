@@ -2,7 +2,17 @@
 
 Save states and practice settings for F-Zero GX: press one button in a race to pause, save or load with the D-pad, and drive on.
 
-This is an early version (v0.1.11). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** You make the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
+This is an early version (v0.1.11). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** The patcher makes the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
+
+## Get it (Windows 10 and 11)
+
+1. Download [GX-Practice-Patcher.exe](patcher/GX-Practice-Patcher.exe?raw=true). There is nothing to install.
+2. Open it and drop your F-Zero GX ISO on it. It must be an unchanged US disc as ISO or GCM; Dolphin turns RVZ and other compressed images into an ISO with Convert File.
+3. Press **Make Practice ISO**. It takes a few seconds and about 1.4 GB. Your own ISO is only read, never changed.
+
+The patcher looks here for a newer version each time you open it, installs it by itself, and then offers to update your practice ISO with one click. It sends nothing about you or your files. Windows may warn that it does not know the program, because it is not signed: More info, then Run anyway.
+
+The new ISO holds your game: don't share it. The patcher itself holds no game files.
 
 ## What it does
 
@@ -62,7 +72,7 @@ A countdown of one second runs before the race goes on, after a load and after c
 - Ghosts, and Grand Prix and Story progress, are not blocked or marked after a load.
 - It has the same game ID as the original, so both use the same save file. Back up your save first.
 
-## Making the ISO
+## Building it yourself
 
 You need Python 3, [Zig](https://ziglang.org) (set `ZIG` to the path of its program), your own ISO, and the [F-Zero GX decompilation](https://github.com/karamzov123/fzero-gx-decomp) in `reference/fzero-gx-decomp`.
 
@@ -71,6 +81,8 @@ py -3 tools/disc.py "your.iso" get game/GFZE01
 py -3 tools/build.py
 py -3 tools/make_iso.py "F-Zero GX Practice.iso" "your.iso"
 ```
+
+`py -3 tools/make_patcher.py 0.1.11` then builds the patcher, with the C# compiler that is part of Windows.
 
 These steps are for the US version. The Japanese one (GFZJ01) can still be built by setting `REGION=J`, but the US version is the one being worked on.
 
