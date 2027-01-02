@@ -2,7 +2,7 @@
 
 Save states and practice settings for F-Zero GX: press one button in a race to pause, save or load with the D-pad, and drive on.
 
-This is an early version (v0.1.12). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** The patcher makes the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
+This is an early version (v0.1.13). It is a fan project, not made or approved by Nintendo. **It contains no game files, and there is no ISO to download here.** The patcher makes the practice ISO from your own copy of the US version of F-Zero GX (GFZE01).
 
 ## Get it (Windows 10 and 11)
 
@@ -44,7 +44,8 @@ A countdown of one second runs before the race goes on, after a load and after c
 - Favorite saves: keep up to 12 save states in a list, for any track. Loading one takes you to its track, machine and rivals first
 - Auto rewind: on by default, see below
 - Music: the track's own, off, all 84 songs shuffled, or any song of the game: 12 tracks and their final laps, classic, story and menu songs, and the themes of all 41 pilots
-- Ghosts: race the staff ghost, or a ghost or replay file from a memory card, in Practice; its racing line can be shown on the road, behind it or the whole lap
+- Ghosts: race the staff ghost, or a ghost or replay file from a memory card, in Practice; its racing line can be shown on the road, behind it or the whole lap, with its width, opacity and how long it stays
+- Four replays of Brave are included (Port Town Aero Dive 1:29.454 and Long Pipe 1:59.066, Casino Palace Double Branches 1:59.758, Aeropolis Screw Drive 0:45.994): A races them, X watches them
 - Replays: the game's replay menu shows them with the practice display, the recorded inputs included. X stops the replay and opens the display settings, Y hides or shows the display
 - Solid Objects: red lines on everything off the road that you can really hit
 - Machine hitbox, in two parts: "Hitbox: Rails" is a green frame whose corners touch the road and rails, "Hitbox: Scenery" is a yellow ball that hits solid objects
@@ -82,7 +83,7 @@ py -3 tools/build.py
 py -3 tools/make_iso.py "F-Zero GX Practice.iso" "your.iso"
 ```
 
-`py -3 tools/make_patcher.py 0.1.12` then builds the patcher, with the C# compiler that is part of Windows.
+`py -3 tools/make_patcher.py 0.1.13` then builds the patcher, with the C# compiler that is part of Windows.
 
 These steps are for the US version. The Japanese one (GFZJ01) can still be built by setting `REGION=J`, but the US version is the one being worked on.
 

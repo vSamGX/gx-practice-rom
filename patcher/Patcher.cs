@@ -22,12 +22,12 @@ class Problem : Exception { public Problem(string s) : base(s) { } }
 static class Data {
     public static string Version, Id, LineSum, MainSum, PackedSum, Update, Page;
     public static List<KeyValuePair<int, byte[]>> Edits = new List<KeyValuePair<int, byte[]>>();
-    public static byte[] Module;
+    public static KeyValuePair<string, byte[]>[] Files; // what is added to the disc
     static byte[] Inside(string name) {
         using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name)) { var m = new MemoryStream(); s.CopyTo(m); return m.ToArray(); }
     }
     public static void Load() {
-        Module = Inside("module");
+        Files = new[] { new KeyValuePair<string, byte[]>("fz.practice.rel", Inside("module")), new KeyValuePair<string, byte[]>("fz.brave.pak", Inside("brave")) };
         foreach (string l in Encoding.ASCII.GetString(Inside("patch")).Split('\n')) {
             string[] w = l.Trim().Split(' ');
             switch (w[0]) {
@@ -137,32 +137,35 @@ static class Maker {
         return line;
     }
 
-    // The list of files with the module as one more file. The list keeps its place and length: it lies at the top of the game's memory, and cheat
+    // The list of files with ours added at its end. The list keeps its place and length: it lies at the top of the game's memory, and cheat
     // codes write to fixed places in it. Room comes from names that are the end of another name.
-    static byte[] List(Disc d, Disc.Entry line, int size, uint pos) {
+    static byte[] List(Disc d, Disc.Entry line, int size, uint[] pos) {
         int n = d.E.Length; var latin = Encoding.GetEncoding(28591); var names = new string[n]; for (int i = 1; i < n; i++) names[i] = latin.GetString(d.E[i].Name);
         Comparison<string> order = (a, b) => string.CompareOrdinal(a, b);
         var have = names.Skip(1).Distinct().ToList(); have.Sort((a, b) => a.Length != b.Length ? a.Length - b.Length : order(a, b)); var all = new HashSet<string>(have); var host = new Dictionary<string, string>();
         foreach (string x in have) for (int k = 1; k < x.Length; k++) { string e = x.Substring(k); if (all.Contains(e) && !host.ContainsKey(e)) host[e] = x; }
-        var can = host.Keys.ToList(); can.Sort((a, b) => a.Length != b.Length ? b.Length - a.Length : order(a, b)); var gone = new Dictionary<string, string>(); int need = 12 + MODULE.Length + 1;
+        var can = host.Keys.ToList(); can.Sort((a, b) => a.Length != b.Length ? b.Length - a.Length : order(a, b)); var gone = new Dictionary<string, string>(); int need = Data.Files.Sum(f => 12 + f.Key.Length + 1);
         foreach (string x in can) { if (need <= 0) break; if (!gone.ContainsValue(x) && !gone.ContainsKey(host[x])) { gone[x] = host[x]; need -= x.Length + 1; } }
         if (need > 0) throw new Problem("There is no room left in this disc's list of files.");
         var pool = new MemoryStream(); var where = new Dictionary<string, int>();
         for (int i = 1; i < n; i++) if (!gone.ContainsKey(names[i]) && !where.ContainsKey(names[i])) { where[names[i]] = (int)pool.Length; byte[] b = latin.GetBytes(names[i]); pool.Write(b, 0, b.Length); pool.WriteByte(0); }
         foreach (var g in gone) where[g.Key] = where[g.Value] + g.Value.Length - g.Key.Length;
-        int end = (int)pool.Length; byte[] m = Encoding.ASCII.GetBytes(MODULE); pool.Write(m, 0, m.Length); pool.WriteByte(0);
-        var t = new byte[d.FstSize]; if (12 * (n + 1) + pool.Length > t.Length) throw new Problem("There is no room left in this disc's list of files.");
-        Array.Copy(d.Table, t, 12 * n); Disc.W(t, 8, (uint)n + 1);
+        int more = Data.Files.Length; var t = new byte[d.FstSize];
+        for (int i = 0; i < more && 12 * (n + i + 1) <= t.Length; i++) { Disc.W(t, 12 * (n + i), (uint)pool.Length); Disc.W(t, 12 * (n + i) + 4, pos[i]); Disc.W(t, 12 * (n + i) + 8, (uint)Data.Files[i].Value.Length); byte[] m = Encoding.ASCII.GetBytes(Data.Files[i].Key); pool.Write(m, 0, m.Length); pool.WriteByte(0); }
+        if (12 * (n + more) + pool.Length > t.Length) throw new Problem("There is no room left in this disc's list of files.");
+        Array.Copy(d.Table, t, 12 * n); Disc.W(t, 8, (uint)(n + more));
         for (int i = 1; i < n; i++) { Disc.W(t, 12 * i, (d.E[i].Dir ? 1u << 24 : 0) | (uint)where[names[i]]); if (d.E[i] == line) Disc.W(t, 12 * i + 8, (uint)size); }
-        Disc.W(t, 12 * n, (uint)end); Disc.W(t, 12 * n + 4, pos); Disc.W(t, 12 * n + 8, (uint)Data.Module.Length); pool.ToArray().CopyTo(t, 12 * (n + 1)); return t;
+        pool.ToArray().CopyTo(t, 12 * (n + more)); return t;
     }
-    // The free place on the disc nearest to the race program.
-    static uint Room(Disc d, Disc.Entry line, int size) {
-        long need = Data.Module.Length, best = -1, end = 0; var used = d.E.Where(e => !e.Dir && e.Size > 0 && e != line).Select(e => new long[] { e.At, (long)e.At + e.Size }).ToList();
+    // For each of our files the free place on the disc nearest to the race program.
+    static uint[] Room(Disc d, Disc.Entry line, int size) {
+        var used = d.E.Where(e => !e.Dir && e.Size > 0 && e != line).Select(e => new long[] { e.At, (long)e.At + e.Size }).ToList();
         byte[] h = d.At(0x420, 4); long dol = Disc.U(h, 0), last = 0; byte[] g = d.At(dol, 0x100); for (int i = 0; i < 18; i++) last = Math.Max(last, (long)Disc.U(g, 4 * i) + Disc.U(g, 0x90 + 4 * i));
         used.Add(new long[] { dol, dol + last }); used.Add(new long[] { line.At, (long)line.At + size }); used.Add(new long[] { 0, 0x2440 }); used.Add(new long[] { d.Fst, (long)d.Fst + d.FstSize }); used.Add(new long[] { d.F.Length, d.F.Length });
+        return Data.Files.Select(f => {
+        long need = f.Value.Length, best = -1, end = 0;
         foreach (var u in used.OrderBy(x => x[0]).ThenBy(x => x[1])) { long q = (end + 31) / 32 * 32; if (end > 0 && q + need <= u[0] && (best < 0 || Math.Abs(q - line.At) < Math.Abs(best - line.At))) best = q; end = Math.Max(end, u[1]); }
-        if (best < 0) throw new Problem("There is no room left on this disc image."); return (uint)best;
+        if (best < 0) throw new Problem("There is no room left on this disc image."); used.Add(new long[] { best, best + need }); return (uint)best; }).ToArray();
     }
     public static bool IsPractice(string p) { try { using (var d = new Disc(p)) return d.Id == Data.Id && d.Find(MODULE) != null; } catch { return false; } }
 
@@ -177,19 +180,19 @@ static class Maker {
                 byte[] main = Unpack(Crypt(old)); foreach (var e in Data.Edits) e.Value.CopyTo(main, e.Key);
                 if (Data.Sum(main) != Data.MainSum) throw new Problem("The race program did not come out right. Nothing was made.");
                 byte[] race = Crypt(Pack(main)); if (Data.Sum(race) != Data.PackedSum || race.Length > line.Size) throw new Problem("The race program did not come out right. Nothing was made.");
-                uint pos = Room(d, line, race.Length); byte[] list = List(d, line, race.Length, pos); Array.Resize(ref race, (int)line.Size);
+                uint[] pos = Room(d, line, race.Length); byte[] list = List(d, line, race.Length, pos); Array.Resize(ref race, (int)line.Size);
                 var drive = new DriveInfo(Path.GetPathRoot(target)); long free = long.MaxValue; try { free = drive.AvailableFreeSpace; } catch { }
                 if (free < d.F.Length + (1 << 20)) throw new Problem("There is not enough free space: " + (d.F.Length >> 20) + " MB are needed on " + drive.Name);
                 using (var o = new FileStream(part, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 20)) {
                     mine = true; var b = new byte[1 << 22]; long at = 0; int r; d.F.Position = 0;
                     while ((r = d.F.Read(b, 0, b.Length)) > 0) { o.Write(b, 0, r); at += r; tell(5 + (int)(at * 90 / d.F.Length), "Writing the new ISO..."); }
                     if (at != d.F.Length) throw new Problem("Your ISO could not be read to its end.");
-                    o.Position = d.Fst; o.Write(list, 0, list.Length); o.Position = line.At; o.Write(race, 0, race.Length); o.Position = pos; o.Write(Data.Module, 0, Data.Module.Length); o.Flush(true);
+                    o.Position = d.Fst; o.Write(list, 0, list.Length); o.Position = line.At; o.Write(race, 0, race.Length); for (int i = 0; i < pos.Length; i++) { byte[] f = Data.Files[i].Value; o.Position = pos[i]; o.Write(f, 0, f.Length); } o.Flush(true);
                 }
                 tell(96, "Checking the new ISO...");
                 using (var n = new Disc(part)) { // every file but the changed ones in the same place, the new ones readable
-                    var was = d.E.Where(e => !e.Dir && e != line).Select(e => e.Path + "|" + e.At + "|" + e.Size); var now = n.E.Where(e => !e.Dir && e.Path != LINE && e.Path != MODULE).Select(e => e.Path + "|" + e.At + "|" + e.Size);
-                    if (n.F.Length != d.F.Length || !was.SequenceEqual(now) || Data.Sum(n.Read(LINE)) != Data.PackedSum || Data.Sum(n.Read(MODULE)) != Data.Sum(Data.Module)) throw new Problem("The new ISO did not pass its check. Please try again.");
+                    var was = d.E.Where(e => !e.Dir && e != line).Select(e => e.Path + "|" + e.At + "|" + e.Size); var now = n.E.Where(e => !e.Dir && e.Path != LINE && !Data.Files.Any(f => f.Key == e.Path)).Select(e => e.Path + "|" + e.At + "|" + e.Size);
+                    if (n.F.Length != d.F.Length || !was.SequenceEqual(now) || Data.Sum(n.Read(LINE)) != Data.PackedSum || Data.Files.Any(f => Data.Sum(n.Read(f.Key)) != Data.Sum(f.Value))) throw new Problem("The new ISO did not pass its check. Please try again.");
                 }
             }
             if (File.Exists(target)) File.Delete(target); File.Move(part, target); mine = false; tell(100, "Done");

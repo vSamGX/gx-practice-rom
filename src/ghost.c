@@ -2,20 +2,25 @@
 /* The game can race ghosts only in Time Attack, where the selection screens put them at 0xF24000 in the sound memory. fn_1_E9770 takes them from there
    when a race begins; with the number 2 (Time Attack) for the kind of race it does so in Practice too, and draws and moves them by itself.
    Ghost files hold places (16 bytes each, 1000 at most). Replay files hold buttons: such a replay is played once at high speed in the
-   game's own viewer (scene 12), and the way of its first machine is written down in the form of a ghost file. */
-enum { FILES = 60, GHOSTSIZE = 0x3EC0, GHOSTAT = 0xF24000, NOTES = 1000, K_STAFF = 1, K_GHOST, K_REPLAY };
+   game's own viewer (scene 12), and the way of its first machine is written down in the form of a ghost file.
+   fz.brave.pak on the disc (tools/make_brave.py): replays of the player Brave, each with its ghost ready made. 0x400 bytes: the list; the ghosts; the replays. */
+typedef struct { u32 at, size; u8 course, car; u16 parts; u32 ms; } Packed;
+enum { FILES = 60, GHOSTSIZE = 0x3EC0, GHOSTAT = 0xF24000, NOTES = 1000, K_STAFF = 1, K_GHOST, K_REPLAY, K_BRAVE, PACKED = 0x400 };
 typedef struct { u8 car, course, a[2], own, part[3], name[16]; u16 count, b; u8 c[8], min, sec; u16 ms; } GhostHead;
 typedef struct { u8 frames; s8 lap; u8 ry, rx; s16 rz; u16 way; u32 at[2]; } GhostNote;
 typedef struct { s32 chan, no, at, size; u32 block[2]; } CardFile; typedef struct { char name[32]; u32 size, time; u8 rest[0x50]; } CardStat;
 s32 CARDMount(s32, void *, void *), CARDUnmount(s32), CARDOpen(s32, const char *, CardFile *), CARDClose(CardFile *), CARDRead(CardFile *, void *, s32, s32), CARDGetStatus(s32, s32, CardStat *);
-typedef struct { u8 kind, slot, no, course; s16 car; u16 parts; u32 ms; } File; static File *file; s32 files, racing /* the ghost that runs in this race */, trail = 1, learn /* 1 to the viewer, 2 there, 3 back */, learnt, learnFrom; static s32 backCourse, trouble;
+typedef struct { u8 kind, slot, no, course; s16 car; u16 parts; u32 ms; } File; static File *file; s32 files, racing /* the ghost that runs in this race */, trail = 1, trailWide = 100, trailSolid = 75 /* % */, trailStay /* seconds after the ghost went by, 0: for ever */, learn /* 1 to the viewer, 2 there, 3 back */, learnt, learnFrom; static s32 backCourse, trouble, watch /* only look at the replay */;
 static s32 courseOk(s32 c) { s32 i; for (i = 0; i < 26 && CUPS[i] != c; i++); return i < 26; }
 static s32 ghostOk(const GhostHead *h) { return h->count > 1 && h->count <= NOTES && courseOk(h->course) && (h->own ? h->part[0] < 25 && h->part[1] >= 25 && h->part[1] < 50 && h->part[2] >= 50 && h->part[2] < 75 : h->car < OWN); }
 static s32 cardOn(s32 chan, void *work) { s32 r, t = OSGetTick(); do r = CARDMount(chan, work, 0); while (r == -1 && OSGetTick() - t < 81000000); if (!r) return 1; CARDUnmount(chan); return 0; }
 static u32 cardRead(CardFile *f, void *to, s32 n, s32 at_) { s32 r, t = OSGetTick(); do r = CARDRead(f, to, n, at_); while (r == -1 && OSGetTick() - t < 81000000); return !r; }
+static s32 packRead(void *to, u32 n, u32 at_) { u32 disc[32]; if (!fn_1_45730("fz.brave.pak", disc)) return 0; DCFlushRange(to, n); fn_1_458A0(disc, to, n, at_); fn_1_45850(disc); return 1; }
+static void fileNew(s32 *n) { File x = file[files]; s32 i = files++; if (x.course == lbl_1_bss_3C30[6]) { for (; i > *n; i--) file[i] = file[i - 1]; file[(*n)++] = x; } } /* those of this track first */
 static void filesLook(void) { /* the ghosts and replays on both memory cards, those of this track first. The end of the free memory serves for it */
-    u32 most; u8 *work = largest(&most), *b; s32 c, no, i, n = 0, now = lbl_1_bss_3C30[6];
+    u32 most; u8 *work = largest(&most), *b; s32 c, no, i, n = 0;
     files = 0; if (most < 0x10000) return; work = (u8 *)((u32)(work - 0xB000) & ~31); b = work + 0xA000;
+    if (packRead(b, PACKED, 0)) { const Packed *q = (const Packed *)b; for (; q->size; q++) { File *f = &file[files]; f->kind = K_BRAVE; f->no = files; f->course = q->course; f->car = q->car; f->parts = q->parts; f->ms = q->ms; fileNew(&n); } }
     for (c = 0; c < 2; c++) {
         if (!cardOn(c, work)) continue;
         for (no = 0; no < 127 && files < FILES; no++) {
@@ -28,8 +33,7 @@ static void filesLook(void) { /* the ghosts and replays on both memory cards, th
                 if (!ghostOk(h)) continue;
                 file[i].course = h->course; file[i].car = h->own ? GARAGE : h->car; if (h->own) file[i].parts = MIX(h->part[0], h->part[1], h->part[2]); file[i].ms = h->min * 60000 + h->sec * 1000 + h->ms;
             } else { file[i].course = fn_1_F453C(d, &p, 6); p += 32 + 32 + 5 + 3 + 2 + 1 + 7 + 1; file[i].car = fn_1_F453C(d, &p, 6); if (!courseOk(file[i].course)) continue; }
-            files++;
-            if (file[i].course == now) { File x = file[i]; for (; i > n; i--) file[i] = file[i - 1]; file[n++] = x; }
+            fileNew(&n);
         }
         CARDUnmount(c);
     }
@@ -46,6 +50,10 @@ static s32 ghostPick(s32 i) { /* 1: the ghost is here, 2: the replay is here and
         char path[40], *o = put(path, "staff_ghost/ghost"); u32 disc[32]; put(number(o, newCourse < 0 ? lbl_1_bss_3C30[6] : newCourse), ".dat"); if (most < 0x5000) return 0; work = end - 0x4000;
         if (!fn_1_45730(path, disc)) return 0;
         DCFlushRange(work, 0x4000); fn_1_458A0(disc, work, 0x3EC0, 0); fn_1_45850(disc); k = ghostKeep(work);
+    } else if (file[i].kind == K_BRAVE) {
+        const Packed *q; u32 n; if (most < 0x10000) return 0; work = end - 0x4000;
+        if (!watch) { if (packRead(work, GHOSTSIZE, PACKED + file[i].no * GHOSTSIZE)) k = ghostKeep(work); }
+        else if (packRead(work, PACKED, 0)) { q = (const Packed *)work + file[i].no; n = q->size; if (n + 0x5000 < most && packRead(work - n, n, q->at) && (k = place(n))) { carry(0, work - n, blob[k - 1].at, n); tape = k; return 2; } return 0; }
     } else {
         CardStat s; CardFile f; u32 n;
         if (most < 0x10000) return 0;
@@ -66,11 +74,12 @@ static char *timeText(char *o, u32 ms) { u32 s = ms / 1000, r = ms % 1000; o = p
 static const char *ghostCar(s32 car, u32 parts, char *o) { return car < OWN ? carName(car, 0, o) : parts ? carName(GARAGE, parts, o) : "Garage Machine"; }
 static char *ghostText(char *o) { const Blob *z = &blob[ghost - 1]; char *e = track(o, z->course); timeText(put(e, "   "), z->seed); return o; }
 static s32 ghostPage(u32 r, u32 b) { /* the list of ghosts. 1: back, 2: on with the race, 5: a new race with what was chosen, 6: play the replay first */
-    static const Color YELLOW = {255, 242, 0, 0}; static const char *const KEY[] = {"A", "Race It", "B", "Back", "Start", "Race"}; static const s16 AT[] = {-150, -130, 0, 18, 90, 136};
+    static const Color YELLOW = {255, 242, 0, 0}; static const char *const KEY[] = {"A", "Race It", "X", "Watch", "B", "Back", "Start", "Race"}; static const s16 AT[] = {-196, -176, -96, -76, 28, 46, 118, 164};
     s32 rows = 2 + files, i, top; char s[60]; const char *help;
     if (r & (UP | DOWN)) { line = (line + (r & UP ? rows - 1 : 1)) % rows; sound_se_play_always(MOVE); trouble = 0; }
     if (r & (B_L | B_R)) { line = within(line + (r & B_L ? -8 : 8), 0, rows - 1); sound_se_play_always(MOVE); trouble = 0; }
-    if (b & B_A) {
+    watch = b & 1 << 10 && line > 1 && file[line - 2].kind != K_GHOST;
+    if (b & B_A || watch) {
         sound_se_play_always(OK);
         if (!line) { ghost = 0; if (racing) return 5; page = 0; line = backTo; return 0; }
         i = ghostPick(line - 2); if (i) return 4 + i; trouble = 1;
@@ -79,15 +88,14 @@ static s32 ghostPage(u32 r, u32 b) { /* the list of ghosts. 1: back, 2: on with 
     for (i = top; i < rows && i < top + SHOWN; i++) {
         const Color *c = i == line ? &YELLOW : &WHITE; f32 y = WY + 72 + (i - top) * 23; s32 f = i - 2; s[0] = 0;
         if (i < 2) { words2(WX - 205, y, c, 0.7f, 8, i ? "Staff Ghost" : "No Ghost"); if (i) track(s, newCourse < 0 ? lbl_1_bss_3C30[6] : newCourse); }
-        else { track(s, file[f].course); words2(WX - 205, y, c, 0.6f, 8, s); if (file[f].kind == K_GHOST) put(timeText(put(s, "Ghost  "), file[f].ms), ""); else put(s, "Replay"); }
-        words2(WX + 205, y, c, 0.6f, 10, s);
+        else { track(s, file[f].course); words2(WX - 205, y, c, 0.54f, 8, s); if (file[f].kind != K_REPLAY) timeText(put(s, file[f].kind == K_GHOST ? "Ghost  " : "Brave  "), file[f].ms); else put(s, "Replay"); }
+        words2(WX + 205, y, c, i < 2 ? 0.6f : 0.54f, 10, s);
     }
-    if (!files) { words2(WX, WY + 150, &GREY, 0.6f, 9, "No ghost or replay files of this game"); words2(WX, WY + 172, &GREY, 0.6f, 9, "on the memory cards."); }
     depth = 0.0006f; text(WX, WY + 14, &WHITE, 1.0f, 9, "F-ZERO GX"); text(WX, WY + 34, &WHITE, 1.0f, 9, "[ GHOST ]"); depth = 0.02f;
     help = trouble ? "This file cannot be used." : !line ? "Race without a ghost." : line == 1 ? "The ghost of the makers for this track." : ghostCar(file[line - 2].car, file[line - 2].parts, s);
     words2(WX, WY + 308 + 18, trouble ? &RED : &CYAN, 0.6f, 9, help);
     if (top) words2(WX + 224, WY + 72, &GOLD, 0.55f, 9, "+"); if (top + SHOWN < rows) words2(WX + 224, WY + 302, &GOLD, 0.55f, 9, "+");
-    keys(WY + 354, KEY, AT, 6); window(WY + 180, 408);
+    keys(WY + 354, KEY, AT, 8); window(WY + 180, 408);
     if (b & START) { sound_se_play_always(BACK); return 2; }
     if (b & B_B) { sound_se_play_always(BACK); page = 0; line = backTo; }
     return 0;
@@ -131,16 +139,16 @@ static void axis(const f32 *q, s32 k, f32 *o) { /* one axis of a turn (x, y, z, 
     if (!k) { o[0] = 1 - 2 * (y * y + z * z); o[1] = 2 * (x * y + w * z); o[2] = 2 * (x * z - w * y); } else { o[0] = 2 * (x * y - w * z); o[1] = 1 - 2 * (x * x + z * z); o[2] = 2 * (y * z + w * x); }
 }
 static void trailDraw(void) {
-    f32 a, b, c, d, near[12], here_, end; const f32 *eye = (f32 *)lbl_801A6D00 + 12, *T, *P[3], *Q; const s8 *lap; const u16 *way; s32 i, j, k, n, last, steps;
+    f32 a, b, c, d, near[12], here_, end, now; const f32 *eye = (f32 *)lbl_801A6D00 + 12, *T, *P[3], *Q; const s8 *lap; const u16 *way; s32 i, j, k, n, last, steps;
     if (!trail || !racing || !practice() || lbl_1_bss_3C2A != 0x28 && lbl_1_bss_3C2A != 0x29 || !lbl_1_bss_7C8A8[0]) return;
     n = lbl_1_bss_7C9A4[0]; T = lbl_1_bss_7C780[0]; P[0] = lbl_1_bss_7C794[0]; P[1] = lbl_1_bss_7C7A8[0]; P[2] = lbl_1_bss_7C7BC[0]; Q = lbl_1_bss_7C8A8[0]; lap = lbl_1_bss_7C80C[0]; way = lbl_1_bss_7C820[0];
     last = lap[n - 2] + 1; here_ = lbl_1_bss_7EA20 + lbl_1_bss_7EA24; while (here_ >= last && here_ >= 1) here_ -= 1; /* past its last lap: that one again */
-    end = trail == 1 ? (f32)lbl_1_bss_7C980[0] - 1 : 1e9f; bands = 0;
+    now = lbl_1_bss_7C980[0]; end = trail == 1 ? now - 1 : 1e9f; bands = 0;
     get_perspective(&a, &b, &c, &d); for (i = 0; i < 12; i++) near[i] = eye[i] * 0.97f;
     rects(); set_perspective(a, b, c, d); GXLoadPosMtxImm(near, 0); fn_80074918(1, 3, 0);
     for (i = 0; i < n - 1 && T[i] < end; i++) {
         f32 off = lap[i] + way[i] * (1 / 65535.0f) - here_, p[4][3], side[2][3], up[2][3], far, stop = 1, all = T[i + 1] - T[i];
-        if (off < -0.5f || off > 0.5f || all <= 0) continue;
+        if (off < -0.5f || off > 0.5f || all <= 0 || trailStay && now - T[i + 1] > trailStay * 60 + 60) continue;
         for (j = 0; j < 4; j++) { k = within(i - 1 + j, 0, n - 1); for (s32 m = 0; m < 3; m++) p[j][m] = P[m][k]; }
         far = deep(near, p[1]); if (far < -300 || far > TRAILFAR) continue;
         if (T[i + 1] > end) stop = (end - T[i]) / all;
@@ -150,9 +158,9 @@ static void trailDraw(void) {
             f32 s = stop * j / steps, s2 = s * s, s3 = s2 * s, v[3], l[3], r[3], fade; u32 color;
             for (k = 0; k < 3; k++) {
                 f32 x = 0.5f * (2 * p[1][k] + (p[2][k] - p[0][k]) * s + (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k]) * s2 + (3 * p[1][k] - p[0][k] - 3 * p[2][k] + p[3][k]) * s3);
-                f32 w = (side[0][k] + (side[1][k] - side[0][k]) * s) * 0.9f; v[k] = x - (up[0][k] + (up[1][k] - up[0][k]) * s) * 0.2f; l[k] = v[k] - w; r[k] = v[k] + w;
+                f32 w = (side[0][k] + (side[1][k] - side[0][k]) * s) * 0.009f * trailWide; v[k] = x - (up[0][k] + (up[1][k] - up[0][k]) * s) * 0.2f; l[k] = v[k] - w; r[k] = v[k] + w;
             }
-            fade = deep(near, v); fade = fade < 300 ? 1 : fade > TRAILFAR ? 0 : (TRAILFAR - fade) / (TRAILFAR - 300); color = 0x32C8FF00 | (u32)(190 * fade); point(l, color); point(r, color);
+            fade = deep(near, v); fade = fade < 300 ? 1 : fade > TRAILFAR ? 0 : (TRAILFAR - fade) / (TRAILFAR - 300); if (trailStay) { f32 old = now - T[i] - s * all - trailStay * 60; if (old > 0) fade = old < 60 ? fade * (1 - old / 60) : 0; } color = 0x32C8FF00 | (u32)(2.55f * trailSolid * fade); point(l, color); point(r, color);
         }
     }
     debug_draw_end();
@@ -169,11 +177,12 @@ static void sceneTo(s32 to) { lbl_1_bss_53F4 = to; fn_1_4A00(0, 30, lbl_1_bss_51
 static void learnGo(void) { /* leave the race for the viewer; what the selection screens chose is kept */
     u32 most; u8 *q = largest(&most); if (lbl_1_bss_25BA0 || lbl_1_bss_53F4 != -1 || most < 0x10000 || !(back = place(0x8800))) { tape = 0; return; }
     q = (u8 *)((u32)(q - 0x8800) & ~31); fn_80008BA8(q, lbl_1_bss_5480, sizeof(MachineRecord)); fn_80008BA8(q + sizeof(MachineRecord), &lbl_1_bss_8B3A0, sizeof(Choice)); carry(0, q, blob[back - 1].at, 0x8800);
-    backCourse = lbl_1_bss_3C30[6]; learn = 1; learnt = 0; jump(fn_1_154708, tapeIn, &entry[0]); jump(fn_1_154CC4, tapeNo, &entry[1]); sceneTo(12);
+    backCourse = lbl_1_bss_3C30[6]; learn = watch ? WATCH : 1; learnt = 0; jump(fn_1_154708, tapeIn, &entry[0]); jump(fn_1_154CC4, tapeNo, &entry[1]); sceneTo(12);
 }
 static void learnInit(void) { /* when a race begins */
     jump(fn_1_154708, 0, &entry[0]); jump(fn_1_154CC4, 0, &entry[1]);
     if (learn == 1 && watching()) { learn = 2; tape = 0; learnt = gapped = learnFrom = 0; gap = 4; lapNow = 0; wayBefore = 0; tapeNotes = 0; }
+    else if (learn == WATCH && watching()) tape = 0;
     else if (learn) { /* back in Practice, as it was before */
         u32 most; u8 *q = (u8 *)((u32)(largest(&most) - 0x8800) & ~31); carry(1, q, blob[back - 1].at, 0x8800);
         fn_80008BA8(lbl_1_bss_5480, q, sizeof(MachineRecord)); fn_80008BA8(&lbl_1_bss_8B3A0, q + sizeof(MachineRecord), sizeof(Choice));
@@ -234,4 +243,4 @@ static void learnUpdate(void) { /* in the viewer: as many frames of the replay a
     }
     if (learn == 2) { char s[40], *o = put(s, "Learning the line of the replay"); if (tapeNotes && lbl_1_bss_7F01C) { o = put(o, "   "); put(number(o, *(u16 *)((u8 *)lbl_1_bss_7EFD8[16] + 0xA0) * 100 / lbl_1_bss_7F01C), " %"); } words2(WX, 420, &CYAN, 0.7f, 9, s); words2(WX, 444, &WHITE, 0.55f, 9, "B: stop"); }
 }
-static void learnExit(void) { if (watching() && learn == 3) { if (tapeNotes) fn_1_46B4(__OSCurrHeap, tapeNotes, "practice", 3); tapeNotes = 0; lbl_1_bss_968 = GAME; } }
+static void learnExit(void) { if (watching() && learn == WATCH) learn = 3; if (watching() && learn == 3) { if (tapeNotes) fn_1_46B4(__OSCurrHeap, tapeNotes, "practice", 3); tapeNotes = 0; lbl_1_bss_968 = GAME; } }

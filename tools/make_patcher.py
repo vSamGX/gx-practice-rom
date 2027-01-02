@@ -1,5 +1,5 @@
 """make_patcher.py <version>   build/patcher/GX-Practice-Patcher.exe and latest.txt, which older patchers look at. Run tools/build.py first.
-The program makes the practice ISO from the player's own disc. It holds fz.practice.rel (ours), our changes to the race program as place and new bytes, and
+The program makes the practice ISO from the player's own disc. It holds fz.practice.rel (ours), the replays of Brave (assets/brave.pak), our changes to the race program as place and new bytes, and
 checksums: nothing of the game. Compiled with the C# compiler that is part of Windows."""
 import sys,os,struct,hashlib,subprocess,zlib
 H=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,H)
@@ -44,6 +44,6 @@ t=['version '+V,'id '+ID,'line '+sha(rd(GAME+'/line__.bin')),'main '+sha(b),'pac
 open(OUT+'/patch.txt','w',newline='\n').write('\n'.join(t)+'\n');icon(OUT+'/app.ico')
 open(OUT+'/Version.cs','w').write('[assembly: System.Reflection.AssemblyTitle("GX Practice Patcher")]\n[assembly: System.Reflection.AssemblyProduct("GX Practice ROM")]\n[assembly: System.Reflection.AssemblyVersion("%s")]\n'%V)
 w=lambda p:p.replace('/','\\')
-subprocess.run([w(CSC),'/nologo','/target:winexe','/optimize+','/warn:4','/out:'+w(EXE),'/win32icon:'+w(OUT+'/app.ico'),'/win32manifest:'+w(S+'app.manifest'),'/resource:%s,patch'%w(OUT+'/patch.txt'),'/resource:%s,module'%w(B+'/fz.practice.rel'),'/r:System.Windows.Forms.dll','/r:System.Drawing.dll',w(S+'Patcher.cs'),w(OUT+'/Version.cs')],check=True)
+subprocess.run([w(CSC),'/nologo','/target:winexe','/optimize+','/warn:4','/out:'+w(EXE),'/win32icon:'+w(OUT+'/app.ico'),'/win32manifest:'+w(S+'app.manifest'),'/resource:%s,patch'%w(OUT+'/patch.txt'),'/resource:%s,module'%w(B+'/fz.practice.rel'),'/resource:%s,brave'%w(P+'/assets/brave.pak'),'/r:System.Windows.Forms.dll','/r:System.Drawing.dll',w(S+'Patcher.cs'),w(OUT+'/Version.cs')],check=True)
 open(OUT+'/latest.txt','w',newline='\n').write('version %s\nsha256 %s\n'%(V,sha(rd(EXE))))
 print(EXE,os.path.getsize(EXE),'bytes; changes to the race program:',len(edits),'places,',sum(len(x) for _,x in edits),'bytes')

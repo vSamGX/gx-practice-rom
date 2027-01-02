@@ -306,7 +306,8 @@ s32 away /* hidden with Y */, hudHere; static s32 hintFor; static PadControl tak
    version of the game; here the viewer shows a small line of text. */
 static const char STAMP[32] = "GX PRACTICE: SAVE STATES USED 1";
 static s32 watching(void) { return *(s16 *)lbl_1_bss_960_ == 12; }
-extern s32 learn; static s32 viewing(void) { return watching() && !learn; }
+enum { WATCH = 5 }; /* `learn`: a replay of the list in the settings is only watched, then back to Practice */
+extern s32 learn; static s32 viewing(void) { return watching() && (!learn || learn == WATCH); }
 static s32 display(void) { return practice() || viewing() && !away; }
 static void replayKeep(u8 *data, u32 size) { /* the game made a replay file: data has 0x8C000 bytes, cleared before */
     u32 i;
@@ -332,7 +333,7 @@ static char *number(char *o, s32 n) { char d[8]; s32 k = 0; do d[k++] = '0' + n 
 static char *put(char *o, const char *s) { while (*s) *o++ = *s++; *o = 0; return o; }
 static s32 within(s32 v, s32 low, s32 high) { return v < low ? low : v > high ? high : v; }
 enum { WX = 320, WY = 46 };
-enum { FIRST, DELAY, LAUNCH, RATE, UNLOCK, TRACK, MACHINE, ENERGY, CHARGE, EARLY, ENDLESS, TRAIN, LEAD, DISPLAY, FAVORITES, REWIND, SOLIDS, HITBOX, COLOR, BALL, MUSIC, GHOSTS, TRAIL, LAYOUT, PIECES, KEEP = 64, FAV = 66 };
+enum { FIRST, DELAY, LAUNCH, RATE, UNLOCK, TRACK, MACHINE, ENERGY, CHARGE, EARLY, ENDLESS, TRAIN, LEAD, DISPLAY, FAVORITES, REWIND, SOLIDS, HITBOX, COLOR, BALL, MUSIC, GHOSTS, TRAIL, WIDTH, CLEAR, STAYS, LAYOUT, PIECES, KEEP = 64, FAV = 66 };
 /* the parts of the display: the game's own, then ours. Size in %, 0: not shown; moved by x, y from the usual place */
 enum { P_SPEED, P_METER, P_LAP, P_TIME, P_PLACE, P_FACE, P_MAP, O_TRIGGER, O_STICK, O_BUTTON, O_GRIP, O_BOOST, O_224, O_ENERGY, O_CHECK, O_YAW, O_PACE, O_SPOT, O_TIMING, NPARTS };
 typedef struct { s16 size, x, y; } Piece;
@@ -343,7 +344,7 @@ static const struct { const char *name; s16 x, y; Piece p; } PART[NPARTS] = { /*
 static const s16 EDGE[NPARTS] = {640, 640, 320, 640, 320, 0, 640, 0, 0, 0, 0, 640, 640, 640, 0, 0, 0, 0, 320}; /* the side of the screen each belongs to */
 Piece part[NPARTS]; s32 layout;
 static void layoutSet(s32 k) { s32 i; layout = k; for (i = 0; i < NPARTS; i++) { part[i] = PART[i].p; if (k) { part[i].size = i < O_TRIGGER || i == O_TIMING ? 100 : 0; part[i].x = part[i].y = 0; } } }
-static const u8 MAIN[] = {TRACK, MACHINE, COLOR, ENERGY, CHARGE, LAUNCH, DELAY, RATE, EARLY, ENDLESS, FAVORITES, REWIND, GHOSTS, TRAIL, MUSIC, DISPLAY, SOLIDS, HITBOX, BALL, TRAIN, LEAD, UNLOCK, FIRST}; enum { MROWS = 23, SHOWN = 11 };
+static const u8 MAIN[] = {TRACK, MACHINE, COLOR, ENERGY, CHARGE, LAUNCH, DELAY, RATE, EARLY, ENDLESS, FAVORITES, REWIND, GHOSTS, TRAIL, WIDTH, CLEAR, STAYS, MUSIC, DISPLAY, SOLIDS, HITBOX, BALL, TRAIN, LEAD, UNLOCK, FIRST}; enum { MROWS = 26, SHOWN = 11 };
 static s32 rowItem(s32 i) { return page == 2 ? KEEP + i : page ? LAYOUT + i : MAIN[i]; }
 static s32 favorites(void) { s32 n = 0; while (n < FAVS && fav[n]) n++; return n; }
 static s32 rowsOf(void) { return page == 2 ? 2 + favorites() : page ? NPARTS + 1 : MROWS; }
@@ -444,10 +445,10 @@ static s32 toCar, toCourse, toPaint, seeded; static u32 toSeed;
 extern s32 __OSCurrHeap; static void point(const f32 *p, u32 c), sceneTo(s32 to), anew(void); static f32 deep(const f32 *m, const f32 *p);
 #include "ghost.c"
 static s32 settings(s32 port) { /* one frame of the menu; 1: back, 2: on with the race, 3: on with a new race, 4: on with the favorite `pend` */
-    static const char *const NAME[] = {"Open This Menu First", "Countdown", "Speed After Load", "Game Speed", "Unlock Everything", "Track", "Machine", "Energy", "Energy After Load", "Boost From Lap 1", "Infinite Boost", "Boost Trainer", "Trainer Lead Time", "Screen Display", "Favorite Saves", "Auto Rewind", "Solid Objects", "Hitbox: Rails", "Machine Color", "Hitbox: Scenery", "Music", "Ghost", "Ghost Trail", "Layout"};
+    static const char *const NAME[] = {"Open This Menu First", "Countdown", "Speed After Load", "Game Speed", "Unlock Everything", "Track", "Machine", "Energy", "Energy After Load", "Boost From Lap 1", "Infinite Boost", "Boost Trainer", "Trainer Lead Time", "Screen Display", "Favorite Saves", "Auto Rewind", "Solid Objects", "Hitbox: Rails", "Machine Color", "Hitbox: Scenery", "Music", "Ghost", "Ghost Trail", "Trail Width", "Trail Opacity", "Trail Stays For", "Layout"};
     static const char CHOOSE[] = "Choose, then A starts a new race with it.";
     static const char *const HELP[] = {"Start opens this menu instead of the pause menu.", "Time to get ready before the race goes on.", "The machine goes on at this speed after loading.",
-        "Slow motion for the whole race.", "Your memory card data stays as it is.", CHOOSE, CHOOSE, "What the machine has now.", "The machine goes on with this much after loading.", "You can boost from the start of the race.", "Boosting uses no energy.", "Shows how early or late you let go of A and boost.", "How much of the boost the meter shows before its end.", "Show, hide, move or resize what is on the screen.", "Keeps states until the power is off, for every track.", "Saves by itself every 5 seconds. C stick left loads it.", "Red lines: things off the road that you can hit.", "Green frame: its corners touch the road and rails.", CHOOSE, "Yellow ball: hits solid objects.", "The song of the race. L and R: next group.", "Race a ghost or replay from the memory card.", "The ghost leaves its line on the road.", "Puts everything back to one of two layouts.", "The C stick moves it. Left and right: size, or hidden."};
+        "Slow motion for the whole race.", "Your memory card data stays as it is.", CHOOSE, CHOOSE, "What the machine has now.", "The machine goes on with this much after loading.", "You can boost from the start of the race.", "Boosting uses no energy.", "Shows how early or late you let go of A and boost.", "How much of the boost the meter shows before its end.", "Show, hide, move or resize what is on the screen.", "Keeps states until the power is off, for every track.", "Saves by itself every 5 seconds. C stick left loads it.", "Red lines: things off the road that you can hit.", "Green frame: its corners touch the road and rails.", CHOOSE, "Yellow ball: hits solid objects.", "The song of the race. L and R: next group.", "Race or watch Brave, or files of your memory card.", "The ghost leaves its line on the road.", "How wide the line is. A: back to normal.", "How solid the line is. A: back to normal.", "Then that part of the line fades away. A: always.", "Puts everything back to one of two layouts.", "The C stick moves it. Left and right: size, or hidden."};
     static const Color YELLOW = {255, 242, 0, 0};
     Pad *p = &lbl_1_bss_9F8[port]; u32 r = p->repeat.buttons | p->repeat.analog & 15, b = p->pressed.buttons; s32 step = (r & RIGHT ? 1 : 0) - (r & LEFT ? 1 : 0), big = (r & B_R ? 1 : 0) - (r & B_L ? 1 : 0), i, k, rows = rowsOf(), top, car = carNow(), paint = paintNow(), at = lbl_1_bss_3C30[6]; char s[60], *o; f32 *e = energy();
     if (moving) { if (mover(p, port)) moving = byStick = 0; return 0; }
@@ -471,6 +472,9 @@ static s32 settings(s32 port) { /* one frame of the menu; 1: back, 2: on with th
         else if (k == SOLIDS || k == HITBOX || k == BALL) { s32 *z = k == SOLIDS ? &solids : k == HITBOX ? &hitbox : &ball; *z = a ? *z ? 0 : 100 : within(*z + step * 10 + big * 50, 0, 100); }
         else if (k == MUSIC) { if (a && tune == SHUFFLE) skip = 1; else tuneMove(step, big); }
         else if (k == TRAIL) trail = (trail + (step + big < 0 ? 2 : 1)) % 3;
+        else if (k == WIDTH) trailWide = a ? 100 : within(trailWide + step * 10 + big * 50, 10, 400);
+        else if (k == CLEAR) trailSolid = a ? 75 : within(trailSolid + step * 5 + big * 25, 5, 100);
+        else if (k == STAYS) trailStay = a ? 0 : within(trailStay + by, 0, 60);
         else if (k == GHOSTS) { if (a) { page = 3; backTo = line; line = trouble = 0; filesLook(); sound_se_play_always(OK); return 0; } quiet_ = 1; }
         else if (k == FAVORITES) { if (a) { page = 2; backTo = line; line = removing = 0; b = 0; } else quiet_ = 1; }
         else if (k >= FAV) { if (a) { sound_se_play_always(OK); pend = fav[k - FAV]; pendFor = 0; return 4; } quiet_ = 1; }
@@ -512,6 +516,8 @@ static s32 settings(s32 port) { /* one frame of the menu; 1: back, 2: on with th
         else if (q == REWIND) put(o, rewinds ? "On" : "Off");
         else if (q == SOLIDS || q == HITBOX || q == BALL) { v = q == SOLIDS ? solids : q == HITBOX ? hitbox : ball; if (v) put(number(o, v), " %"); else put(o, "Off"); }
         else if (q == MUSIC) tuneName(s);
+        else if (q == WIDTH || q == CLEAR) put(number(o, q == WIDTH ? trailWide : trailSolid), " %");
+        else if (q == STAYS) { if (trailStay) put(number(o, trailStay), trailStay > 1 ? " seconds" : " second"); else put(o, "Always"); }
         else if (q == TRAIL) put(o, trail ? trail == 1 ? "Behind It" : "Whole Line" : "Off");
         else if (q == GHOSTS) { if (ghost) { const Blob *z = &blob[ghost - 1]; char s3[50]; const char *w = ghostCar(z->car, z->parts, s3); put(put(o, w), "  >"); } else put(o, "None  >"); }
         else if (q == FAVORITES) { v = favorites(); o = v ? number(o, v) : put(o, "None"); put(o, "  >"); }
@@ -665,7 +671,7 @@ static void raceUpdate(void) {
     if (port < 4) lastPort = port; else port = lastPort; /* past the goal the machine drives itself */
     hold = port >= 0 && spin(port); press = hold && !before; before = hold; if (!hold) quiet = 0;
     shown = 0; ticksBack(); musicStep();
-    if (learn && watching()) { learnUpdate(); return; }
+    if (learn && watching() && !viewing()) { learnUpdate(); return; }
     if (marked && watching()) text(320, 470, &WHITE, 0.45f, 9, "SAVE STATES USED");
     if (viewing()) { viewUpdate(phase); return; }
     if (course != lbl_1_bss_3C30[6]) { course = lbl_1_bss_3C30[6]; statesDrop(); }
@@ -967,6 +973,7 @@ static const PadRaw *rawPad(void) { /* of a replay: 0-100 as the machine took it
     r.x = stickOf(taken.pitch); r.y = stickOf(taken.steer); r.right = side > 0 ? 16 + side * 184 / 100 : 0; r.left = side < 0 ? 16 - side * 184 / 100 : 0; if (taken.requests & 0x10) r.left = r.right = 200;
     return &r;
 }
+static s32 redPart(const u8 *c, f32 *u, f32 *end) { *u = lead > 40 ? 285.0f / (lead + 17) : 5; *end = 120 - (lead + 17) * *u * 0.5f + (lead + 1) * *u; return judging ? wait_ : c ? natural(c) : 0; } /* the trainer's meter: frames in which A is let go, pixels a frame, where they begin */
 static void numbers(s32 car) {
     const u8 *c = fn_1_86254(car); const f32 *f = (const f32 *)c, *g; const u8 *rec; const PadRaw *raw = rawPad(); const PadControl *in = pressed(); char s[40]; u8 air;
     if (!c || lbl_1_bss_3C2A < 0x28 || lbl_1_bss_3C2A > 0x29) return;
@@ -989,8 +996,8 @@ static void numbers(s32 car) {
     }
     if (begin(O_224)) { label(0, 9, 0.5f, &WHITE, &GLOW, 0x2A, "Speed 224:"); real(s, f[0x224 / 4], 2); label(94, 6, 0.85f, &WHITE, &GLOW, 0x2A, s); }
     if ((train & 1 || moving == O_TIMING + 1) && begin(O_TIMING)) for (s32 i = 0; i < 3; i++) {
-        static const char *const W[] = {"Release A", "Press A", "Boost"}; char *o = s; s32 v = off[i], n = v < 0 ? -v : v; u32 g = grade(v); Color k; k.r = g >> 24; k.g = g >> 16; k.b = g >> 8; k.a = 0;
-        label(i * 82 + 2, 23, 0.38f, &WHITE, &BLACK, 0x2A, W[i]);
+        char *o = s; s32 v = off[i], n = v < 0 ? -v : v; u32 g = grade(v); Color k; k.r = g >> 24; k.g = g >> 16; k.b = g >> 8; k.a = 0;
+        if (!i) { f32 u, end; s32 w = redPart(c, &u, &end); if (w) label(end + w * u * 0.5f - 23, 23, 0.36f, &WHITE, &BLACK, 0x2A, "Release A"); } /* under the red part of the meter */
         if (n >= NEEDLESS) put(o, v == MISSED ? "Missed" : "- -"); else if (!v) put(o, "Perfect"); else put(number(o, n), v < 0 ? " early" : " late");
         label(i * 82 + 2, 33, 0.42f, &k, &BLACK, 0x2A, s);
     }
@@ -1006,8 +1013,8 @@ static void numbers(s32 car) {
 }
 static void bar2(f32 x, f32 y, f32 w, f32 h, u32 c) { s32 a = narrow(px + x * pk, pe) + 0.5f, b = py + y * pk + 0.5f, r = narrow(px + (x + w) * pk, pe) + 0.5f, d = py + (y + h) * pk + 0.5f; if (r > a && d > b) rectAt(a, b, r - a, d - b, c); }
 static void timeline(void) { /* 5 pixels a frame or fewer: `lead` frames of the boost and 17 after it, around the middle of the part */
-    const u8 *c = fn_1_86254(0); s32 i, left = c ? c[0x18A] : 0, w = judging ? wait_ : c ? natural(c) : 0, now = judging == 1 ? since : !judging && left ? -left : NOTYET;
-    f32 u = lead > 40 ? 285.0f / (lead + 17) : 5, all = (lead + 17) * u, x = 120 - all * 0.5f, end = x + (lead + 1) * u, go = end + w * u;
+    const u8 *c = fn_1_86254(0); s32 i, left = c ? c[0x18A] : 0, w, now = judging == 1 ? since : !judging && left ? -left : NOTYET;
+    f32 u, end, go, all, x; w = redPart(c, &u, &end); all = (lead + 17) * u; x = 120 - all * 0.5f; go = end + w * u;
     bar2(x - 4, -5, all + 8, 24, 0x00000090);
     for (i = 0; i < 3; i++) if (off[i] < NEEDLESS || off[i] == MISSED) bar2(i * 82, 35, 76, 4, grade(off[i])); /* seen from the corner of the eye */
     bar2(x, 0, all, 14, 0x1C5A8CFF); bar2(end, 0, go - end, 14, 0x8C2018FF); bar2(go, -3, u, 20, 0x30F050FF); /* hold A, let go, now */
